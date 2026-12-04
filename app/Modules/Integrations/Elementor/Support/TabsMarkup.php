@@ -7,7 +7,8 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * The core Tabs block's title rules, which core keeps private to its block: keep them in step with it.
+ * The core Tabs block's title rules and its tabs filter rules, which core keeps private to its block: keep them in
+ * step with it.
  * The look and the script are core's own fluent-cart-tabs files.
  */
 class TabsMarkup
@@ -33,6 +34,76 @@ class TabsMarkup
         $text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8');
 
         return trim($text, " \t\n\r\0\x0B\xC2\xA0") !== '';
+    }
+
+    /**
+     * Core's fluent_cart/tabs/items filter, with the core block's rules for what comes back: add a tab as
+     * ['title', 'content'], move, rename or remove a saved ['title', 'html'] one.
+     *
+     * @param array[] $tabs  The saved tabs: each ['title' => row title HTML, 'html' => the tab's HTML].
+     * @param array[] $saved Each saved tab's row 'title', 'header' HTML and 'hidden' classes, by md5 of its HTML.
+     * @return array[] The tabs to print: each ['title' => row title HTML, 'html' => the tab's HTML, 'hidden' => classes].
+     */
+    public static function filterTabs(array $tabs, array $context, array $saved): array
+    {
+        $tabs = apply_filters('fluent_cart/tabs/items', $tabs, $context);
+
+        $printed = [];
+        foreach ((array) $tabs as $tab) {
+            // Anything but the two shapes above is skipped, so a wrong value cannot break the page.
+            if (!is_array($tab)) {
+                continue;
+            }
+            if (isset($tab['content']) && is_string($tab['content'])) {
+                $tab = self::newTab(is_string($tab['title'] ?? null) ? $tab['title'] : '', $tab['content']);
+            }
+            if (isset($tab['title'], $tab['html']) && is_string($tab['title']) && is_string($tab['html'])
+                && $tab['title'] !== '' && $tab['html'] !== '') {
+                $printed[] = self::renamed($tab['title'], $tab['html'], $saved[md5($tab['html'])] ?? null);
+            }
+        }
+
+        return $printed;
+    }
+
+    // The first tab is open in the HTML, so it shows before the script runs and without it.
+    public static function openTab(string $html): string
+    {
+        return (string) preg_replace('#^(\s*<div\b[^>]*?(?<![\w-])class="(?:[^"]*\s)?)fct-tab(?=[\s"])#i', '$1fct-tab is-active', $html, 1);
+    }
+
+    // A saved tab whose title a listener changed: the new title goes in the row and in the tab's own header
+    // (the accordion shows it), with the same title rules.
+    private static function renamed(string $title, string $html, ?array $saved): array
+    {
+        if (!$saved) {
+            return ['title' => $title, 'html' => $html, 'hidden' => ''];
+        }
+
+        if ($saved['title'] !== $title) {
+            $header = '<div class="fct-tab__header">' . $saved['header'] . '</div>';
+            $at = strpos($html, $header);
+            if ($at !== false) {
+                $html = substr_replace($html, '<div class="fct-tab__header">' . self::stripLinks($title) . '</div>', $at, strlen($header));
+            }
+            $title = self::rowTitle(self::stripLinks($title));
+        }
+
+        return ['title' => $title, 'html' => $html, 'hidden' => $saved['hidden']];
+    }
+
+    // A tab added through the filter, with the same markup as a saved tab and core's title rules.
+    private static function newTab(string $title, string $content): array
+    {
+        if (!self::hasTitle($title)) {
+            return [];
+        }
+
+        return [
+            'title' => self::rowTitle(self::stripLinks($title)),
+            'html'  => '<div class="fct-tab"><div class="fct-tab__header">' . self::stripLinks($title) . '</div>'
+                . '<div class="fct-tab__content">' . $content . '</div></div>',
+        ];
     }
 
     // The title becomes a role="button" control; a link inside it would break keyboard use.

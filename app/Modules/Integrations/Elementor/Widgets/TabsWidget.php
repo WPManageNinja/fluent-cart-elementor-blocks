@@ -165,8 +165,8 @@ JS;
     protected function render()
     {
         $settings = $this->get_settings_for_display();
-        $titles = '';
-        $tabs = '';
+        $tabs = [];
+        $saved = [];
 
         foreach ((array) ($settings['tabs'] ?? []) as $index => $item) {
             $title = self::titleHtml((string) ($item['tab_title'] ?? ''));
@@ -184,13 +184,29 @@ JS;
                 continue;
             }
 
-            $open = $tabs === '' ? ' is-active' : '';
-            $titles .= '<div class="fct-tabs__nav-item' . $open . $hidden . '">' . TabsMarkup::rowTitle($title) . '</div>';
-            $tabs .= '<div class="fct-tab' . $open . $hidden . '"><div class="fct-tab__header">' . $title . '</div>' . $content . '</div>';
+            $html = '<div class="fct-tab' . $hidden . '"><div class="fct-tab__header">' . $title . '</div>' . $content . '</div>';
+            $tabs[] = ['title' => TabsMarkup::rowTitle($title), 'html' => $html];
+            $saved[md5($html)] = ['title' => end($tabs)['title'], 'header' => $title, 'hidden' => $hidden];
         }
 
-        if ($tabs === '') {
+        // Core's filter, shaped like the Bricks one: surface says where, block is null outside Gutenberg, and the
+        // widget's CSS classes stand in for the block's className, so one snippet targets either.
+        $tabs = TabsMarkup::filterTabs($tabs, [
+            'surface'    => 'tabs-elementor',
+            'attributes' => ['className' => (string) ($settings['_css_classes'] ?? '')],
+            'block'      => null,
+        ], $saved);
+
+        // Like the core block: with no tab to open, nothing prints.
+        if (!$tabs) {
             return;
+        }
+
+        $titles = '';
+        $html = '';
+        foreach ($tabs as $n => $tab) {
+            $titles .= '<div class="fct-tabs__nav-item' . ($n === 0 ? ' is-active' : '') . $tab['hidden'] . '">' . $tab['title'] . '</div>';
+            $html .= $n === 0 ? TabsMarkup::openTab($tab['html']) : $tab['html'];
         }
 
         // Core's Tabs block files, under its handle, so a page with both loads them once. In render(), not
@@ -207,7 +223,7 @@ JS;
             wp_add_inline_script('fluent-cart-elementor-tabs', self::OPEN_SHOWN_TAB_JS);
         }
         ?>
-        <div class="fct-tabs"><div class="fct-tabs__nav"><?php echo $titles; ?></div><?php echo $tabs; ?></div>
+        <div class="fct-tabs"><div class="fct-tabs__nav"><?php echo $titles; ?></div><?php echo $html; ?></div>
         <?php
     }
 
