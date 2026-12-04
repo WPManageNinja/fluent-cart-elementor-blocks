@@ -96,6 +96,14 @@ preg_match_all('#<div class="fct-tab__header">(.*?)</div>#s', $html, $headers);
 $test->same(array_map(function ($h) { return trim(wp_strip_all_tags($h)); }, $headers[1]), ['Description', 'Delivery info'], 'and in its own header, which the accordion shows');
 $test->check(strpos($html, 'href="/d"') === false && strpos($html, 'Shipping body') !== false, 'links are removed from the new title, and the tab keeps its content');
 
+$html = fceFilterTabsHtml(fceFilterTabsData('ft9', [['Description', 'Description body'], ['Shipping', 'Shipping body'], ['Care', 'Care body']]), function ($tabs) {
+    $tabs[1]['title'] = '&nbsp;';
+    $tabs[2]['title'] = "  \n ";
+    return $tabs;
+});
+$test->same(fceFilterRowTitles($html), ['Description'], 'a saved tab renamed to a blank title (&nbsp; or spaces) is left out');
+$test->check(strpos($html, 'Shipping body') === false && strpos($html, 'Care body') === false, 'and so is its content');
+
 $html = fceFilterTabsHtml(fceFilterTabsData('ft4', [['Description', 'Description body'], ['Mobile', 'Mobile body', ['hide_mobile' => 'hidden-mobile']]]), function ($tabs) {
     return array_reverse($tabs);
 });

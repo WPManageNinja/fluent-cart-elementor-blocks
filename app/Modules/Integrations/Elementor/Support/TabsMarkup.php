@@ -58,7 +58,7 @@ class TabsMarkup
                 $tab = self::newTab(is_string($tab['title'] ?? null) ? $tab['title'] : '', $tab['content']);
             }
             if (isset($tab['title'], $tab['html']) && is_string($tab['title']) && is_string($tab['html'])
-                && $tab['title'] !== '' && $tab['html'] !== '') {
+                && self::hasTitle($tab['title']) && $tab['html'] !== '') {
                 $printed[] = self::renamed($tab['title'], $tab['html'], $saved[md5($tab['html'])] ?? null);
             }
         }
