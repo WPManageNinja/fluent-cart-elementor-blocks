@@ -81,7 +81,9 @@ function update() {
         const root = '.elementor-element[data-id="' + quote(widgetId) + '"] > .fct-tabs--editor';
         const tab = root + ' > .fct-tab:has(> .fct-tab__content[data-id="' + quote(openId) + '"])';
 
+        // Closed tabs too: Elementor shows a container hidden on this device in the editor, over core's rule.
         css += root + '{--fct-tabs-count:' + ids.length + '}'
+            + root + ' > .fct-tab:not(:has(> .fct-tab__content[data-id="' + quote(openId) + '"])) > .fct-tab__content{display:none}'
             + tab + ' > .fct-tab__content{display:var(--display,block)}'
             + tab + ' > .fct-tab__header{border-bottom-color:currentColor}'
             + tab + ' > .fct-tab__header::after{transform:translateY(2px) rotate(-135deg)}';

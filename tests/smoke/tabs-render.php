@@ -24,7 +24,7 @@ if (!ElementorIntegration::canShowTabs()) {
 
 $test->check(isset(\Elementor\Plugin::$instance->widgets_manager->get_widget_types()['fluent_cart_tabs']), 'the Tabs widget is registered');
 
-// A Tabs widget: each tab is [title, text in its container].
+// A Tabs widget: each tab is [title, text in its container, the container's own settings].
 function fceTabsHtml(array $tabs): string
 {
     $items = [];
@@ -32,7 +32,7 @@ function fceTabsHtml(array $tabs): string
     foreach ($tabs as $n => $tab) {
         $items[] = ['_id' => 'it' . $n, 'tab_title' => $tab[0]];
         $containers[] = [
-            'id' => 'tc' . $n, 'elType' => 'container', 'isInner' => true, 'settings' => ['content_width' => 'full'],
+            'id' => 'tc' . $n, 'elType' => 'container', 'isInner' => true, 'settings' => ($tab[2] ?? []) + ['content_width' => 'full'],
             'elements' => [['id' => 'tx' . $n, 'elType' => 'widget', 'widgetType' => 'text-editor', 'settings' => ['editor' => '<p>' . $tab[1] . '</p>'], 'elements' => []]],
         ];
     }
@@ -70,5 +70,30 @@ $test->check(wp_style_is('fluent-cart-elementor-tabs', 'enqueued'), "the rule th
 $test->check(strpos(ElementorIntegration::TABS_CONTAINER_CSS, '.elementor-widget-fluent_cart_tabs { width: 100%; }') !== false, 'the widget fills its container, so a row container does not shrink it to nothing');
 
 $test->same(trim(wp_strip_all_tags(fceTabsHtml([[' ', 'Body']]))), '', 'with no tab to open, nothing prints');
+
+// Core's title rules: a non-breaking space is no title, an image is one; the row copy of a title gets its own ids.
+$html = fceTabsHtml([['&nbsp;', 'Space body'], ['<img src="/i.png" alt="">', 'Image body'], ['<span id="tt">Ids</span>', 'Ids body']]);
+$test->check(strpos($html, 'Space body') === false && strpos($html, 'Image body') !== false, 'a title of only a non-breaking space is left out, an image title stays');
+$test->check(substr_count($html, 'id="tt"') === 1 && substr_count($html, 'id="tt-row"') === 1, 'an id in a title is not repeated by its copy in the title row');
+
+// A container hidden on every device, or one that prints nothing, leaves its tab out, as a hidden block does.
+$all = [];
+foreach (\Elementor\Plugin::$instance->breakpoints->get_active_devices_list() as $device) {
+    $all['hide_' . $device] = 'hidden-' . $device;
+}
+$skip = function ($shouldRender, $container) { return $container->get_id() === 'tc2' ? false : $shouldRender; };
+add_filter('elementor/frontend/container/should_render', $skip, 20, 2);
+$html = fceTabsHtml([['Shown', 'Shown body'], ['Everywhere', 'Hidden body', $all], ['Condition', 'Condition body'], ['Mobile', 'Mobile body', ['hide_mobile' => 'hidden-mobile']]]);
+remove_filter('elementor/frontend/container/should_render', $skip, 20);
+$test->same(fceRowTitles($html), ['Shown', 'Mobile'], 'a tab hidden on every device and a tab whose container prints nothing are left out');
+$test->check((bool) preg_match('#<div class="fct-tab elementor-hidden-mobile"><div class="fct-tab__header">Mobile#', $html), 'a tab hidden on one device hides there, its own title too');
+$test->check(strpos($html, '<div class="fct-tabs__nav-item elementor-hidden-mobile">Mobile</div>') !== false
+    && strpos(implode('', (array) wp_styles()->get_data('fluent-cart-elementor-tabs', 'after')), '.fct-tabs__nav-item.elementor-hidden-mobile{display:none}') !== false,
+    'and so does its title in the row, with a rule that outranks core\'s row style');
+$test->check(wp_script_is('fluent-cart-elementor-tabs', 'enqueued') && strpos(implode('', (array) wp_scripts()->get_data('fluent-cart-elementor-tabs', 'after')), 'openShown') !== false,
+    'a script opens the first tab shown when the open one is hidden on the device');
+
+$html = fceTabsHtml([['Gone', 'Gone body', $all], ['Next', 'Next body']]);
+$test->check((bool) preg_match('#<div class="fct-tabs__nav-item is-active">Next</div>.*<div class="fct-tab is-active"><div class="fct-tab__header">Next#s', $html), 'with the first tab left out, the next one is open');
 
 $test->finish();
