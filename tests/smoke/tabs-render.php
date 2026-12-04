@@ -1,0 +1,72 @@
+<?php
+/**
+ * The FluentCart Tabs widget prints the core Tabs block's markup on the page: the title row, each tab with its
+ * title and its container as the tab's content, the first tab open, and core's Tabs files. Read-only.
+ *
+ * Usage:  bash tests/bin/run-all.sh smoke tabs-render
+ */
+
+require __DIR__ . '/../lib/assert.php';
+
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\TabsWidget;
+
+FceTest::requireLive('tests/smoke/tabs-render.php', ['\Elementor\Plugin', TabsWidget::class]);
+
+$test = new FceTest('smoke/tabs-render');
+
+if (!ElementorIntegration::canShowTabs()) {
+    echo "  (skipped: this FluentCart has no Tabs block, or Elementor has no nested widgets)\n";
+    $test->finish();
+}
+
+$test->check(isset(\Elementor\Plugin::$instance->widgets_manager->get_widget_types()['fluent_cart_tabs']), 'the Tabs widget is registered');
+
+// A Tabs widget: each tab is [title, text in its container].
+function fceTabsHtml(array $tabs): string
+{
+    $items = [];
+    $containers = [];
+    foreach ($tabs as $n => $tab) {
+        $items[] = ['_id' => 'it' . $n, 'tab_title' => $tab[0]];
+        $containers[] = [
+            'id' => 'tc' . $n, 'elType' => 'container', 'isInner' => true, 'settings' => ['content_width' => 'full'],
+            'elements' => [['id' => 'tx' . $n, 'elType' => 'widget', 'widgetType' => 'text-editor', 'settings' => ['editor' => '<p>' . $tab[1] . '</p>'], 'elements' => []]],
+        ];
+    }
+
+    $widget = \Elementor\Plugin::$instance->elements_manager->create_element_instance([
+        'id' => 'fctabs1', 'elType' => 'widget', 'widgetType' => 'fluent_cart_tabs', 'settings' => ['tabs' => $items], 'elements' => $containers,
+    ]);
+
+    ob_start();
+    $widget->print_element();
+
+    return (string) ob_get_clean();
+}
+
+function fceRowTitles(string $html): array
+{
+    preg_match_all('#<div class="fct-tabs__nav-item[^"]*">(.*?)</div>#s', $html, $m);
+
+    return array_map(function ($title) { return trim(wp_strip_all_tags($title)); }, $m[1]);
+}
+
+wp_dequeue_style('fluent-cart-tabs');
+wp_dequeue_script('fluent-cart-tabs');
+
+$html = fceTabsHtml([['Description', 'Description body'], ['Shipping <a href="/x" title="a>b">info</a>', 'Shipping body'], ['  ', 'No title body']]);
+
+$test->same(fceRowTitles($html), ['Description', 'Shipping info'], 'the title row has one title per tab with a title');
+$test->same(preg_match_all('#<div class="fct-tab(?: is-active)?">#', $html), 2, 'a tab with no title is left out');
+$test->check(strpos($html, 'No title body') === false, 'and so is its content');
+$test->check(strpos($html, 'href="/x"') === false && strpos($html, 'b"&gt;') === false && strpos($html, 'b">info') === false, 'links are removed from titles, also with a > inside an attribute');
+$test->check((bool) preg_match('#<div class="fct-tab is-active"><div class="fct-tab__header">Description</div><div class="fct-tab__content [^"]*e-con#', $html), "the first tab is open, its title then its container as the tab's content");
+$test->check(strpos($html, 'Shipping body') !== false, 'every printed tab has its container');
+$test->check(wp_style_is('fluent-cart-tabs', 'enqueued') && wp_script_is('fluent-cart-tabs', 'enqueued'), "core's Tabs CSS and script load");
+$test->check(wp_style_is('fluent-cart-elementor-tabs', 'enqueued'), "the rule that keeps an open container's own display loads");
+$test->check(strpos(ElementorIntegration::TABS_CONTAINER_CSS, '.elementor-widget-fluent_cart_tabs { width: 100%; }') !== false, 'the widget fills its container, so a row container does not shrink it to nothing');
+
+$test->same(trim(wp_strip_all_tags(fceTabsHtml([[' ', 'Body']]))), '', 'with no tab to open, nothing prints');
+
+$test->finish();
