@@ -7,6 +7,7 @@ use Elementor\Modules\NestedElements\Base\Widget_Nested_Base;
 use Elementor\Repeater;
 use FluentCart\App\Vite;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Support\TabsMarkup;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -148,17 +149,23 @@ class TabsWidget extends Widget_Nested_Base
 
         foreach ((array) ($settings['tabs'] ?? []) as $index => $item) {
             $title = self::titleHtml((string) ($item['tab_title'] ?? ''));
-            // Like the core block: a tab with no title a visitor can click is left out.
-            if ($title === '') {
+            $hidden = $this->hiddenClasses($index);
+            // Like the core block: a tab with no title a visitor can click, or hidden on every device, is left out.
+            if ($title === '' || $hidden === null) {
+                continue;
+            }
+
+            ob_start();
+            $this->printTabContent($index);
+            $content = (string) ob_get_clean();
+            // And so is one whose container prints nothing (e.g. hidden by a display condition).
+            if (trim($content) === '') {
                 continue;
             }
 
             $open = $tabs === '' ? ' is-active' : '';
-            $titles .= '<div class="fct-tabs__nav-item' . $open . '">' . $title . '</div>';
-
-            ob_start();
-            $this->printTabContent($index);
-            $tabs .= '<div class="fct-tab' . $open . '"><div class="fct-tab__header">' . $title . '</div>' . ob_get_clean() . '</div>';
+            $titles .= '<div class="fct-tabs__nav-item' . $open . '">' . TabsMarkup::rowTitle($title) . '</div>';
+            $tabs .= '<div class="fct-tab' . $open . $hidden . '"><div class="fct-tab__header">' . $title . '</div>' . $content . '</div>';
         }
 
         if ($tabs === '') {
@@ -200,13 +207,33 @@ class TabsWidget extends Widget_Nested_Base
         remove_filter('elementor/frontend/container/should_render', $mark, 10);
     }
 
-    // A title is text: links are removed (it becomes a button), and one with no text prints nothing.
+    // Elementor's "Hide On" classes of the tab's container, for the whole tab, as WordPress hides a block on a
+    // viewport (its title-row copy stays, as in core). Null when it is hidden on every device.
+    private function hiddenClasses(int $index): ?string
+    {
+        $children = $this->get_children();
+        if (empty($children[$index])) {
+            return '';
+        }
+
+        $devices = \Elementor\Plugin::$instance->breakpoints->get_active_devices_list();
+        $classes = '';
+        foreach ($devices as $device) {
+            if ($children[$index]->get_settings('hide_' . $device)) {
+                $classes .= ' elementor-hidden-' . $device;
+            }
+        }
+
+        return substr_count($classes, ' ') === count($devices) ? null : $classes;
+    }
+
+    // A title is text: links are removed (it becomes a button), and one with nothing to click prints nothing.
     private static function titleHtml(string $title): string
     {
         // Links first, with core's pattern (a > inside a quoted attribute does not end the tag): kses would misread it.
-        $title = wp_kses_post((string) preg_replace('#</?a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>#i', '', $title));
+        $title = wp_kses_post(TabsMarkup::stripLinks($title));
 
-        return trim(wp_strip_all_tags($title)) === '' ? '' : $title;
+        return TabsMarkup::hasTitle($title) ? $title : '';
     }
 
     // A tab added in the panel: the editor adds this and puts the new container inside it.
