@@ -18,6 +18,8 @@ $test = new FceTest('smoke/tabs-render');
 if (!ElementorIntegration::canShowTabs()) {
     echo "  (skipped: this FluentCart has no Tabs block, or Elementor has no nested widgets)\n";
     $test->finish();
+    // finish() only exits on a failure.
+    exit(0);
 }
 
 $test->check(isset(\Elementor\Plugin::$instance->widgets_manager->get_widget_types()['fluent_cart_tabs']), 'the Tabs widget is registered');
