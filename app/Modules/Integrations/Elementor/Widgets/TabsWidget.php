@@ -210,11 +210,12 @@ class TabsWidget extends Widget_Nested_Base
     }
 
     // A tab added in the panel: the editor adds this and puts the new container inside it.
+    // Elementor needs the binding config to show a title typed in the panel.
     protected function content_template_single_repeater_item()
     {
         ?>
         <div class="fct-tab">
-            <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-index="{{ view.collection.length + 1 }}">{{{ data.tab_title }}}</div>
+            <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-config='{"tab_title":{"editType":"text"}}' data-binding-index="{{ view.collection.length + 1 }}">{{{ data.tab_title }}}</div>
         </div>
         <?php
     }
@@ -225,7 +226,7 @@ class TabsWidget extends Widget_Nested_Base
         <div class="fct-tabs fct-tabs--editor">
             <# _.each( settings.tabs, function( item, index ) { #>
             <div class="fct-tab">
-                <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-index="{{ index + 1 }}">{{{ item.tab_title }}}</div>
+                <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-config='{"tab_title":{"editType":"text"}}' data-binding-index="{{ index + 1 }}">{{{ item.tab_title }}}</div>
             </div>
             <# } ); #>
         </div>
