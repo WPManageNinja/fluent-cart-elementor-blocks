@@ -90,6 +90,8 @@ $test->check((bool) preg_match('#<div class="fct-tab elementor-hidden-mobile"><d
 $test->check(strpos($html, '<div class="fct-tabs__nav-item elementor-hidden-mobile">Mobile</div>') !== false
     && strpos(implode('', (array) wp_styles()->get_data('fluent-cart-elementor-tabs', 'after')), '.fct-tabs__nav-item.elementor-hidden-mobile{display:none}') !== false,
     'and so does its title in the row, with a rule that outranks core\'s row style');
+$test->check(wp_script_is('fluent-cart-elementor-tabs', 'enqueued') && strpos(implode('', (array) wp_scripts()->get_data('fluent-cart-elementor-tabs', 'after')), 'openShown') !== false,
+    'a script opens the first tab shown when the open one is hidden on the device');
 
 $html = fceTabsHtml([['Gone', 'Gone body', $all], ['Next', 'Next body']]);
 $test->check((bool) preg_match('#<div class="fct-tabs__nav-item is-active">Next</div>.*<div class="fct-tab is-active"><div class="fct-tab__header">Next#s', $html), 'with the first tab left out, the next one is open');

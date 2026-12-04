@@ -19,6 +19,27 @@ if (!defined('ABSPATH')) {
  */
 class TabsWidget extends Widget_Nested_Base
 {
+    // The server opens the first tab; on a device that hides it ("Hide On"), open the first tab shown instead.
+    // After core's script: it is a module, which runs before DOMContentLoaded.
+    const OPEN_SHOWN_TAB_JS = <<<'JS'
+(function () {
+    function openShown() {
+        document.querySelectorAll('.elementor-widget-fluent_cart_tabs > .fct-tabs').forEach(function (root) {
+            var shown = Array.prototype.filter.call(root.children, function (el) {
+                return el.classList.contains('fct-tab') && el.getClientRects().length > 0;
+            });
+            var open = root.querySelector(':scope > .fct-tab.is-active');
+            var header = shown.length && shown.indexOf(open) === -1 && shown[0].querySelector(':scope > .fct-tab__header');
+            if (header) {
+                header.click();
+            }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', openShown);
+    window.addEventListener('resize', openShown);
+})();
+JS;
+
     public function get_name()
     {
         return 'fluent_cart_tabs';
@@ -180,6 +201,10 @@ class TabsWidget extends Widget_Nested_Base
             wp_register_style('fluent-cart-elementor-tabs', false, ['fluent-cart-tabs'], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
             wp_enqueue_style('fluent-cart-elementor-tabs');
             wp_add_inline_style('fluent-cart-elementor-tabs', ElementorIntegration::TABS_CONTAINER_CSS . self::hiddenTitleCss());
+            // Its own handle: core prints its module tag alone, without inline scripts.
+            wp_register_script('fluent-cart-elementor-tabs', false, [], FLUENTCART_ELEMENTOR_BLOCKS_VERSION, true);
+            wp_enqueue_script('fluent-cart-elementor-tabs');
+            wp_add_inline_script('fluent-cart-elementor-tabs', self::OPEN_SHOWN_TAB_JS);
         }
         ?>
         <div class="fct-tabs"><div class="fct-tabs__nav"><?php echo $titles; ?></div><?php echo $tabs; ?></div>
