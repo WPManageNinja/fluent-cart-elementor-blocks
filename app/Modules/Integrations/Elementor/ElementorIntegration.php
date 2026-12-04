@@ -617,14 +617,23 @@ class ElementorIntegration
 
     public function enqueuePreviewStyles()
     {
-        // Tabs in the canvas: core's look; every tab shows its title and content, one under the other, for now.
+        // Tabs in the canvas look like the page: core's look; the editor script picks the open tab. Each tab's
+        // title and container sit together in the markup, so above 600 px (the widget's width, as core) a grid lines
+        // the titles up as one row that scrolls sideways, the open container below, as wide as the widget.
         if (static::canShowTabs()) {
             \FluentCart\App\Vite::enqueueStyle('fluent-cart-tabs', 'public/tabs/style/tabs.scss');
             wp_register_style('fluent-cart-elementor-tabs-editor', false, [], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
             wp_enqueue_style('fluent-cart-elementor-tabs-editor');
             wp_add_inline_style('fluent-cart-elementor-tabs-editor', static::TABS_CONTAINER_CSS . '
-                .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__content { display: var(--display, block); }
-                .fct-tabs.fct-tabs--editor > .fct-tab + .fct-tab { border-top: 1px dashed rgba(0, 0, 0, .2); }
+                .fct-tabs--editor > .fct-tab > .fct-tab__header { cursor: pointer; }
+                .elementor-widget-fluent_cart_tabs { container-type: inline-size; }
+                @container (min-width: 601px) {
+                    .fct-tabs.fct-tabs--editor { display: grid; grid-template-columns: repeat(var(--fct-tabs-count, 1), max-content) 1fr; column-gap: 16px; overflow-x: auto; scrollbar-width: thin; min-height: min-content; }
+                    .fct-tabs.fct-tabs--editor > .fct-tab { display: contents; }
+                    .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__header { grid-row: 1; display: flex; align-items: center; gap: 8px; padding: 10px 4px; white-space: nowrap; border-bottom: 2px solid transparent; }
+                    .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__header::after { content: none; }
+                    .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__content { grid-row: 2; grid-column: 1 / -1; position: sticky; inset-inline-start: 0; box-sizing: border-box; width: 100cqw; box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 20%, transparent); }
+                }
             ');
         }
 
