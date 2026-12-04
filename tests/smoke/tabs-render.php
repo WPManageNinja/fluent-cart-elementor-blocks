@@ -87,6 +87,9 @@ $html = fceTabsHtml([['Shown', 'Shown body'], ['Everywhere', 'Hidden body', $all
 remove_filter('elementor/frontend/container/should_render', $skip, 20);
 $test->same(fceRowTitles($html), ['Shown', 'Mobile'], 'a tab hidden on every device and a tab whose container prints nothing are left out');
 $test->check((bool) preg_match('#<div class="fct-tab elementor-hidden-mobile"><div class="fct-tab__header">Mobile#', $html), 'a tab hidden on one device hides there, its own title too');
+$test->check(strpos($html, '<div class="fct-tabs__nav-item elementor-hidden-mobile">Mobile</div>') !== false
+    && strpos(implode('', (array) wp_styles()->get_data('fluent-cart-elementor-tabs', 'after')), '.fct-tabs__nav-item.elementor-hidden-mobile{display:none}') !== false,
+    'and so does its title in the row, with a rule that outranks core\'s row style');
 
 $html = fceTabsHtml([['Gone', 'Gone body', $all], ['Next', 'Next body']]);
 $test->check((bool) preg_match('#<div class="fct-tabs__nav-item is-active">Next</div>.*<div class="fct-tab is-active"><div class="fct-tab__header">Next#s', $html), 'with the first tab left out, the next one is open');

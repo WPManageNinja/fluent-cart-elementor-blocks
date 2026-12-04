@@ -164,7 +164,7 @@ class TabsWidget extends Widget_Nested_Base
             }
 
             $open = $tabs === '' ? ' is-active' : '';
-            $titles .= '<div class="fct-tabs__nav-item' . $open . '">' . TabsMarkup::rowTitle($title) . '</div>';
+            $titles .= '<div class="fct-tabs__nav-item' . $open . $hidden . '">' . TabsMarkup::rowTitle($title) . '</div>';
             $tabs .= '<div class="fct-tab' . $open . $hidden . '"><div class="fct-tab__header">' . $title . '</div>' . $content . '</div>';
         }
 
@@ -179,7 +179,7 @@ class TabsWidget extends Widget_Nested_Base
         if (!wp_style_is('fluent-cart-elementor-tabs', 'enqueued')) {
             wp_register_style('fluent-cart-elementor-tabs', false, ['fluent-cart-tabs'], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
             wp_enqueue_style('fluent-cart-elementor-tabs');
-            wp_add_inline_style('fluent-cart-elementor-tabs', ElementorIntegration::TABS_CONTAINER_CSS);
+            wp_add_inline_style('fluent-cart-elementor-tabs', ElementorIntegration::TABS_CONTAINER_CSS . self::hiddenTitleCss());
         }
         ?>
         <div class="fct-tabs"><div class="fct-tabs__nav"><?php echo $titles; ?></div><?php echo $tabs; ?></div>
@@ -207,8 +207,8 @@ class TabsWidget extends Widget_Nested_Base
         remove_filter('elementor/frontend/container/should_render', $mark, 10);
     }
 
-    // Elementor's "Hide On" classes of the tab's container, for the whole tab, as WordPress hides a block on a
-    // viewport (its title-row copy stays, as in core). Null when it is hidden on every device.
+    // Elementor's "Hide On" classes of the tab's container, for the whole tab and its row title: a tab hidden on a
+    // device loses its title there too. Null when it is hidden on every device.
     private function hiddenClasses(int $index): ?string
     {
         $children = $this->get_children();
@@ -225,6 +225,30 @@ class TabsWidget extends Widget_Nested_Base
         }
 
         return substr_count($classes, ' ') === count($devices) ? null : $classes;
+    }
+
+    // Hides a row title on the devices its tab is hidden on. Elementor's own hide rule loses to core's row style,
+    // so the same rule again, per device, with the site's Elementor breakpoints.
+    private static function hiddenTitleCss(): string
+    {
+        $breakpoints = \Elementor\Plugin::$instance->breakpoints;
+        $keys = array_keys($breakpoints->get_active_breakpoints());
+        $widescreen = $breakpoints->get_active_breakpoints('widescreen');
+        $css = '';
+        foreach ($breakpoints->get_active_devices_list() as $device) {
+            $min = $device === ($keys[0] ?? '') ? 0 : $breakpoints->get_device_min_breakpoint($device);
+            if ($device === 'desktop') {
+                $max = $widescreen ? $widescreen->get_value() - 1 : 0;
+            } else {
+                $max = $device === 'widescreen' ? 0 : $breakpoints->get_active_breakpoints($device)->get_value();
+            }
+
+            $query = array_filter([$min ? '(min-width:' . $min . 'px)' : '', $max ? '(max-width:' . $max . 'px)' : '']);
+            $rule = '.fct-tabs > .fct-tabs__nav > .fct-tabs__nav-item.elementor-hidden-' . $device . '{display:none}';
+            $css .= $query ? '@media ' . implode(' and ', $query) . '{' . $rule . '}' : $rule;
+        }
+
+        return $css;
     }
 
     // A title is text: links are removed (it becomes a button), and one with nothing to click prints nothing.
