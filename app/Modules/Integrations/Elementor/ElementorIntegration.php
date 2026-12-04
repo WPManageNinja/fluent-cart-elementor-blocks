@@ -32,6 +32,7 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\Receipt
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\SearchBarWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ShopAppWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\StoreLogoWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\TabsWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductTitleWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductGalleryWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductPriceWidget;
@@ -147,6 +148,10 @@ class ElementorIntegration
         $widgets_manager->register(new CustomerDashboardWidget());
         $widgets_manager->register(new SearchBarWidget());
         $widgets_manager->register(new StoreLogoWidget());
+
+        if (static::canShowTabs()) {
+            $widgets_manager->register(new TabsWidget());
+        }
 
         // Needs a core with multi-currency
         if (class_exists('\FluentCart\App\Modules\MultiCurrency\Services\CurrencySwitcher')) {
@@ -299,6 +304,17 @@ class ElementorIntegration
 
     public function enqueueEditorScripts()
     {
+        // The Tabs widget's nested-element type for the editor.
+        if (static::canShowTabs()) {
+            Enqueue::script(
+                'fluent-cart-elementor-tabs-editor',
+                'elementor/tabs-editor.js',
+                ['elementor-editor', 'jquery'],
+                FLUENTCART_ELEMENTOR_BLOCKS_VERSION,
+                true
+            );
+        }
+
         $svgIcon = '<svg width="300" height="300" viewBox="0 0 300 300" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="300" height="300" rx="30" fill="#00009F"/><path d="M136.561 205.944H47.1367L61.1704 173.491C65.2906 163.963 74.6784 157.795 85.0589 157.795H191.584L184.338 174.551C176.098 193.607 157.322 205.944 136.561 205.944Z" fill="white"/><path d="M210.643 142.439H84.8574L92.1035 125.683C100.344 106.627 119.12 94.2905 139.881 94.2905H248.565L234.531 126.743C230.411 136.271 221.023 142.439 210.643 142.439Z" fill="white"/></svg>';
         $svgBase64 = base64_encode($svgIcon);
 
@@ -586,8 +602,32 @@ class ElementorIntegration
         );
     }
 
+    // The widget fills its container's width: core's tabs size themselves from it, so in a row container or one with
+    // Align Items it would shrink to nothing (Elementor's own nested widgets do the same). An open tab's content is
+    // an Elementor container, so it keeps its own display (flex or grid), not core's block.
+    const TABS_CONTAINER_CSS = '.elementor-widget-fluent_cart_tabs { width: 100%; }'
+        . ' .fct-tabs > .fct-tab.is-active > .fct-tab__content.e-con { display: var(--display, block); }';
+
+    // The Tabs widget uses core's Tabs block look and script, and Elementor's nested widgets.
+    public static function canShowTabs(): bool
+    {
+        return class_exists('\FluentCart\App\Hooks\Handlers\BlockEditors\Tabs\TabsBlockEditor')
+            && class_exists('\Elementor\Modules\NestedElements\Base\Widget_Nested_Base');
+    }
+
     public function enqueuePreviewStyles()
     {
+        // Tabs in the canvas: core's look; every tab shows its title and content, one under the other, for now.
+        if (static::canShowTabs()) {
+            \FluentCart\App\Vite::enqueueStyle('fluent-cart-tabs', 'public/tabs/style/tabs.scss');
+            wp_register_style('fluent-cart-elementor-tabs-editor', false, [], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
+            wp_enqueue_style('fluent-cart-elementor-tabs-editor');
+            wp_add_inline_style('fluent-cart-elementor-tabs-editor', static::TABS_CONTAINER_CSS . '
+                .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__content { display: var(--display, block); }
+                .fct-tabs.fct-tabs--editor > .fct-tab + .fct-tab { border-top: 1px dashed rgba(0, 0, 0, .2); }
+            ');
+        }
+
         do_action('fluent_cart/advanced_variation/enqueue_assets');
 
         // Widgets re-render over AJAX in the preview, so their own enqueue comes too late.

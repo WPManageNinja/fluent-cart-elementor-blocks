@@ -32,6 +32,8 @@ const inputs = [
     'resources/elementor/swatch-pick-order.js',
     // The sample card under each swatch tab's switch. Built, not copied, so it needs its manifest entry too.
     'resources/elementor/swatch-sample-card.js',
+    // The Tabs widget's editor type. Built, not copied, so it needs its manifest entry too.
+    'resources/elementor/tabs-editor.js',
 ];
 
 let viteConfig;

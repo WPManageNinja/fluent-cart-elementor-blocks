@@ -1,0 +1,234 @@
+<?php
+
+namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets;
+
+use Elementor\Controls_Manager;
+use Elementor\Modules\NestedElements\Base\Widget_Nested_Base;
+use Elementor\Repeater;
+use FluentCart\App\Vite;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * FluentCart Tabs: the core Tabs block for Elementor. A nested widget like Elementor's own Tabs: the titles come
+ * from the panel list, and each tab's content is a container that takes any widgets.
+ */
+class TabsWidget extends Widget_Nested_Base
+{
+    public function get_name()
+    {
+        return 'fluent_cart_tabs';
+    }
+
+    public function get_title()
+    {
+        return esc_html__('Tabs', 'fluent-cart-elementor-blocks');
+    }
+
+    public function get_icon()
+    {
+        return 'eicon-tabs fluent-cart-widget-icon';
+    }
+
+    public function get_categories()
+    {
+        return ['fluent-cart'];
+    }
+
+    public function get_keywords()
+    {
+        return ['tabs', 'accordion', 'fluent', 'cart'];
+    }
+
+    public function show_in_panel(): bool
+    {
+        return \Elementor\Plugin::$instance->experiments->is_feature_active('nested-elements');
+    }
+
+    // Not cached: render() loads core's Tabs files, and the printed tabs can change with core's tabs filter.
+    protected function is_dynamic_content(): bool
+    {
+        return true;
+    }
+
+    // The tabs markup is its own wrapper, as in Elementor's nested widgets.
+    public function has_widget_inner_wrapper(): bool
+    {
+        return false;
+    }
+
+    protected function tab_container(int $number): array
+    {
+        return [
+            'elType'   => 'container',
+            'settings' => [
+                /* translators: %d: tab number */
+                '_title'        => sprintf(__('Tab #%d', 'fluent-cart-elementor-blocks'), $number),
+                'content_width' => 'full',
+            ],
+        ];
+    }
+
+    protected function get_default_children_elements()
+    {
+        return [$this->tab_container(1), $this->tab_container(2)];
+    }
+
+    protected function get_default_repeater_title_setting_key()
+    {
+        return 'tab_title';
+    }
+
+    protected function get_default_children_title()
+    {
+        /* translators: %d: tab number */
+        return esc_html__('Tab #%d', 'fluent-cart-elementor-blocks');
+    }
+
+    protected function get_default_children_placeholder_selector()
+    {
+        return '.fct-tabs';
+    }
+
+    // Each tab's container goes inside its own .fct-tab, after the title, as core's markup needs.
+    protected function get_default_children_container_placeholder_selector()
+    {
+        return '.fct-tab';
+    }
+
+    protected function get_initial_config()
+    {
+        // Interlaced: the editor puts each tab's container inside its own .fct-tab (only with improved repeaters).
+        return array_merge(parent::get_initial_config(), [
+            'support_improved_repeaters' => true,
+            'target_container'           => ['.fct-tabs'],
+            'node'                       => 'div',
+            'is_interlaced'              => true,
+        ]);
+    }
+
+    protected function register_controls()
+    {
+        $this->start_controls_section('section_tabs', [
+            'label' => esc_html__('Tabs', 'fluent-cart-elementor-blocks'),
+        ]);
+
+        $repeater = new Repeater();
+        $repeater->add_control('tab_title', [
+            'label'       => esc_html__('Title', 'fluent-cart-elementor-blocks'),
+            'type'        => Controls_Manager::TEXT,
+            'default'     => esc_html__('Tab Title', 'fluent-cart-elementor-blocks'),
+            'label_block' => true,
+            'dynamic'     => ['active' => true],
+        ]);
+
+        $this->add_control('tabs', [
+            'label'       => esc_html__('Tab Items', 'fluent-cart-elementor-blocks'),
+            'type'        => Controls_Manager::REPEATER,
+            'fields'      => $repeater->get_controls(),
+            'default'     => [
+                ['tab_title' => esc_html__('Tab 1', 'fluent-cart-elementor-blocks')],
+                ['tab_title' => esc_html__('Tab 2', 'fluent-cart-elementor-blocks')],
+            ],
+            'title_field' => '{{{ tab_title }}}',
+            'button_text' => esc_html__('Add Tab', 'fluent-cart-elementor-blocks'),
+        ]);
+
+        $this->end_controls_section();
+    }
+
+    protected function render()
+    {
+        $settings = $this->get_settings_for_display();
+        $titles = '';
+        $tabs = '';
+
+        foreach ((array) ($settings['tabs'] ?? []) as $index => $item) {
+            $title = self::titleHtml((string) ($item['tab_title'] ?? ''));
+            // Like the core block: a tab with no title a visitor can click is left out.
+            if ($title === '') {
+                continue;
+            }
+
+            $open = $tabs === '' ? ' is-active' : '';
+            $titles .= '<div class="fct-tabs__nav-item' . $open . '">' . $title . '</div>';
+
+            ob_start();
+            $this->printTabContent($index);
+            $tabs .= '<div class="fct-tab' . $open . '"><div class="fct-tab__header">' . $title . '</div>' . ob_get_clean() . '</div>';
+        }
+
+        if ($tabs === '') {
+            return;
+        }
+
+        // Core's Tabs block files, under its handle, so a page with both loads them once. In render(), not
+        // get_style_depends(): Elementor remembers a page's widget files after the first visit and stops asking.
+        Vite::enqueueStyle('fluent-cart-tabs', 'public/tabs/style/tabs.scss');
+        Vite::enqueueScript('fluent-cart-tabs', 'public/tabs/tabs.js', [], null, true);
+        if (!wp_style_is('fluent-cart-elementor-tabs', 'enqueued')) {
+            wp_register_style('fluent-cart-elementor-tabs', false, ['fluent-cart-tabs'], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
+            wp_enqueue_style('fluent-cart-elementor-tabs');
+            wp_add_inline_style('fluent-cart-elementor-tabs', ElementorIntegration::TABS_CONTAINER_CSS);
+        }
+        ?>
+        <div class="fct-tabs"><div class="fct-tabs__nav"><?php echo $titles; ?></div><?php echo $tabs; ?></div>
+        <?php
+    }
+
+    // The tab's container, marked as the tab's content for core's CSS and script.
+    private function printTabContent(int $index): void
+    {
+        $children = $this->get_children();
+        if (empty($children[$index])) {
+            return;
+        }
+
+        $mark = function ($shouldRender, $container) use ($children, $index) {
+            if ($container === $children[$index]) {
+                $container->add_render_attribute('_wrapper', 'class', 'fct-tab__content');
+            }
+
+            return $shouldRender;
+        };
+
+        add_filter('elementor/frontend/container/should_render', $mark, 10, 2);
+        $children[$index]->print_element();
+        remove_filter('elementor/frontend/container/should_render', $mark, 10);
+    }
+
+    // A title is text: links are removed (it becomes a button), and one with no text prints nothing.
+    private static function titleHtml(string $title): string
+    {
+        // Links first, with core's pattern (a > inside a quoted attribute does not end the tag): kses would misread it.
+        $title = wp_kses_post((string) preg_replace('#</?a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>#i', '', $title));
+
+        return trim(wp_strip_all_tags($title)) === '' ? '' : $title;
+    }
+
+    // A tab added in the panel: the editor adds this and puts the new container inside it.
+    protected function content_template_single_repeater_item()
+    {
+        ?>
+        <div class="fct-tab">
+            <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-index="{{ view.collection.length + 1 }}">{{{ data.tab_title }}}</div>
+        </div>
+        <?php
+    }
+
+    protected function content_template()
+    {
+        ?>
+        <div class="fct-tabs fct-tabs--editor">
+            <# _.each( settings.tabs, function( item, index ) { #>
+            <div class="fct-tab">
+                <div class="fct-tab__header" data-binding-type="repeater-item" data-binding-repeater-name="tabs" data-binding-setting="tab_title" data-binding-index="{{ index + 1 }}">{{{ item.tab_title }}}</div>
+            </div>
+            <# } ); #>
+        </div>
+        <?php
+    }
+}
