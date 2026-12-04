@@ -46,6 +46,11 @@ class TabsMarkup
     // page. The copy's own references follow (a label's for, aria-*, an SVG's url(#…) and href="#…").
     public static function rowTitle(string $html): string
     {
+        // The tag processor is WordPress 6.2+ and the add-on allows 6.0: without it the copy keeps its ids.
+        if (!class_exists('\WP_HTML_Tag_Processor')) {
+            return $html;
+        }
+
         $ids = [];
         $find = new \WP_HTML_Tag_Processor($html);
         while ($find->next_tag()) {
