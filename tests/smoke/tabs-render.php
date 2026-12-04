@@ -54,6 +54,9 @@ function fceRowTitles(string $html): array
     return array_map(function ($title) { return trim(wp_strip_all_tags($title)); }, $m[1]);
 }
 
+// Other listeners on this site (a snippet) would change what this test sees.
+remove_all_filters('fluent_cart/tabs/items');
+
 wp_dequeue_style('fluent-cart-tabs');
 wp_dequeue_script('fluent-cart-tabs');
 
