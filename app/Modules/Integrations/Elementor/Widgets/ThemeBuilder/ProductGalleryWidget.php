@@ -4,8 +4,7 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\T
 
 use Elementor\Widget_Base;
 use Elementor\Controls_Manager;
-use FluentCart\App\Modules\Templating\AssetLoader;
-use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductGalleryTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 if (!defined('ABSPATH')) {
@@ -15,31 +14,7 @@ if (!defined('ABSPATH')) {
 class ProductGalleryWidget extends Widget_Base
 {
     use ProductWidgetTrait;
-
-    public function get_name()
-    {
-        return 'fluentcart_product_gallery';
-    }
-
-    public function get_title()
-    {
-        return esc_html__('Product Gallery', 'fluent-cart-elementor-blocks');
-    }
-
-    public function get_icon()
-    {
-        return 'eicon-product-images fluent-cart-widget-icon';
-    }
-
-    public function get_categories()
-    {
-        return ['fluent-cart-product'];
-    }
-
-    public function get_keywords()
-    {
-        return ['product', 'gallery', 'images', 'photos', 'fluent'];
-    }
+    use ProductGalleryTrait;
 
     public static function registerGalleryContentControls($widget)
     {
@@ -125,43 +100,18 @@ class ProductGalleryWidget extends Widget_Base
 
     protected function register_controls()
     {
-        $this->start_controls_section(
-            'content_section',
-            [
-                'label' => esc_html__('Content', 'fluent-cart-elementor-blocks'),
-                'tab'   => Controls_Manager::TAB_CONTENT,
-            ]
-        );
-
-        $this->registerProductSourceControls();
-
-        static::registerGalleryContentControls($this);
-
-        $this->end_controls_section();
+        $this->registerGallerySection();
     }
 
     protected function render()
     {
-        $settings = $this->get_settings_for_display();
-        $product = $this->getProduct($settings);
+        $this->renderLayoutGallery();
+    }
 
-        if (!$product) {
-            $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
-            return;
-        }
-
-        AssetLoader::loadSingleProductAssets();
-
-        $renderer = new ProductRenderer($product);
-
-        ob_start();
-        $renderer->renderGallery(static::galleryRenderArgs($settings));
-        $content = ob_get_clean();
-
-        if ($content === '') {
-            return;
-        }
-
-        echo '<div class="fluentcart-product-gallery" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
+    // A nested gallery's saved layout keeps its own type. With Flexbox Container off there is none, and the editor
+    // fails to load on a child it can't build, so the layout is skipped.
+    protected function _get_default_child_type(array $element_data)
+    {
+        return \Elementor\Plugin::$instance->elements_manager->get_element_types($element_data['elType'] ?? '') ?: false;
     }
 }

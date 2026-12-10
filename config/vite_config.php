@@ -70,5 +70,11 @@
         'name' => 'tabs-editor',
         'src' => 'resources/elementor/tabs-editor.js',
         'isEntry' => true
+    ],
+    'resources/elementor/gallery-editor.js' => [
+        'file' => 'gallery-editor.js',
+        'name' => 'gallery-editor',
+        'src' => 'resources/elementor/gallery-editor.js',
+        'isEntry' => true
     ]
 ];

@@ -67,7 +67,25 @@ trait ProductWidgetTrait
         // query_type=default path ($GLOBALS['fct_product'] → current post →
         // null). Calling it keeps Elementor and Gutenberg from ever drifting
         // apart on "what is the current product".
-        return fluent_cart_get_current_product();
+        return $this->editorParentProduct() ?: fluent_cart_get_current_product();
+    }
+
+    /**
+     * In the editor a widget re-renders alone, outside its Product Gallery or Buy Section. The editor script sends
+     * the product each of those parents resolves to (fctParents; 'current' is the nearest), so it previews that one.
+     *
+     * @return \FluentCart\App\Models\Product|null
+     */
+    protected function editorParentProduct(string $parent = 'current')
+    {
+        if (!\Elementor\Plugin::$instance->editor->is_edit_mode()) {
+            return null;
+        }
+
+        $ids = $this->get_data('fctParents');
+        $id = is_array($ids) ? absint($ids[$parent] ?? 0) : 0;
+
+        return $id ? ProductDataSetup::getProductModel($id) : null;
     }
 
     /**
@@ -97,10 +115,10 @@ trait ProductWidgetTrait
     /**
      * Render placeholder message in the editor when no product is available.
      */
-    protected function renderPlaceholder($message)
+    protected function renderPlaceholder($message, $class = '')
     {
         if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
-            echo '<div class="fluent-cart-placeholder" style="text-align:center; padding: 20px; background: #f0f0f1; border: 1px dashed #ccc;">';
+            echo '<div class="' . esc_attr(trim('fluent-cart-placeholder ' . $class)) . '" style="text-align:center; padding: 20px; background: #f0f0f1; border: 1px dashed #ccc;">';
             echo '<p>' . esc_html($message) . '</p>';
             echo '</div>';
         }
