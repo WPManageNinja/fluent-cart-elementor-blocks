@@ -522,7 +522,7 @@ class ProductInfoWidget extends Widget_Base
         $showDescription     = $settings['show_description'] === 'yes';
         $showRelatedProducts = $settings['show_related_products'] === 'yes';
 
-        echo '<div class="fluentcart-product-info">';
+        echo '<div class="fluentcart-product-info" data-product-id="' . esc_attr($product->ID) . '">';
         echo '<div class="fct-single-product-page" data-fluent-cart-single-product-page>';
         echo '<div class="fct-single-product-page-row">';
 

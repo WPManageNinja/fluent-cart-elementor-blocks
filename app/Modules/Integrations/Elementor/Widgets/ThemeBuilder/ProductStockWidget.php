@@ -174,6 +174,6 @@ class ProductStockWidget extends Widget_Base
             return;
         }
 
-        echo '<div class="fluentcart-product-stock">' . $content . '</div>';
+        echo '<div class="fluentcart-product-stock" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
     }
 }

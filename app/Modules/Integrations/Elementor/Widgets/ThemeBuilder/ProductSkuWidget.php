@@ -166,6 +166,6 @@ class ProductSkuWidget extends Widget_Base
             return;
         }
 
-        echo '<div class="fluentcart-product-sku">' . $content . '</div>';
+        echo '<div class="fluentcart-product-sku" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
     }
 }

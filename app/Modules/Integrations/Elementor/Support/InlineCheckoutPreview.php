@@ -9,6 +9,7 @@ use FluentCart\App\Models\Product;
 use FluentCart\App\Models\ProductVariation;
 use FluentCart\App\Services\Renderer\CartRenderer;
 use FluentCart\App\Services\Renderer\CheckoutRenderer;
+use FluentCart\App\Services\Renderer\ProductRenderer;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -60,7 +61,7 @@ class InlineCheckoutPreview
     }
 
     /**
-     * An unsaved cart for the summary totals: the first chosen variation, else the newest product's.
+     * An unsaved cart for the summary totals: the first chosen variation, else the newest product's starting variant.
      * Never the shopper's or admin's cart. Null when the store has no products.
      */
     protected static function cart(array $attributes): ?Cart
@@ -70,7 +71,7 @@ class InlineCheckoutPreview
 
         if (!$variation) {
             $product = Product::query()->where('post_status', 'publish')->orderBy('ID', 'desc')->first();
-            $variation = $product ? $product->variants()->first() : null;
+            $variation = $product ? ProductRenderer::startingVariant($product) : null;
         }
 
         return $variation ? CartHelper::generateCartFromVariation($variation, 1) : null;
