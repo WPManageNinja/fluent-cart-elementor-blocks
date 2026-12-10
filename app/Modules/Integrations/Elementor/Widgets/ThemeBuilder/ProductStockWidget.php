@@ -7,6 +7,7 @@ use Elementor\Controls_Manager;
 use Elementor\Group_Control_Typography;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\BuySectionChildTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 if (!defined('ABSPATH')) {
@@ -16,6 +17,7 @@ if (!defined('ABSPATH')) {
 class ProductStockWidget extends Widget_Base
 {
     use ProductWidgetTrait;
+    use BuySectionChildTrait;
 
     public function get_name()
     {
@@ -135,6 +137,7 @@ class ProductStockWidget extends Widget_Base
         );
 
         $this->registerProductSourceControls();
+        $this->registerPinnedVariantControls();
 
         $this->end_controls_section();
 
@@ -155,7 +158,9 @@ class ProductStockWidget extends Widget_Base
     protected function render()
     {
         $settings = $this->get_settings_for_display();
-        $product = $this->getProduct($settings);
+        // In a Buy Section, at any depth, the section's product: its picker switches the stock.
+        $section = $this->enclosingBuySectionProduct();
+        $product = $section ?: $this->getProduct($settings);
 
         if (!$product) {
             $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
@@ -164,7 +169,9 @@ class ProductStockWidget extends Widget_Base
 
         AssetLoader::loadSingleProductAssets();
 
-        $renderer = new ProductRenderer($product);
+        $variant = $section ? null : $this->pinnedVariant($product, $settings);
+
+        $renderer = new ProductRenderer($product, $variant ? ['default_variation_id' => $variant->id] : []);
 
         ob_start();
         $renderer->renderStockAvailability();
@@ -174,6 +181,8 @@ class ProductStockWidget extends Widget_Base
             return;
         }
 
-        echo '<div class="fluentcart-product-stock" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
+        // The pinned mark keeps page load from switching it; a shopper's pick still does.
+        $pinned = $variant ? ' data-fct-pinned-variant="' . esc_attr($variant->id) . '"' : '';
+        echo '<div class="fluentcart-product-stock" data-product-id="' . esc_attr($product->ID) . '"' . $pinned . '>' . $content . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above; core's markup
     }
 }
