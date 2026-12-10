@@ -32,14 +32,7 @@ if (!defined('ABSPATH')) {
  */
 trait ReviewWidgetTrait
 {
-    use ProductWidgetTrait {
-        show_in_panel as productShowInPanel;
-    }
-
-    public function show_in_panel()
-    {
-        return $this->productShowInPanel();
-    }
+    use ProductWidgetTrait;
 
     /**
      * Core binds its review containers on DOM ready, which the editor is long
