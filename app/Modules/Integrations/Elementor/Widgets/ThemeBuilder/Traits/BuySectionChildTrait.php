@@ -1,0 +1,92 @@
+<?php
+
+namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits;
+
+use Elementor\Controls_Manager;
+use FluentCart\App\Services\Renderer\RenderHelper;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+// Parts of a Buy Section, which gives them its product, with core's per-part colours and sizes.
+trait BuySectionChildTrait
+{
+    /**
+     * The section's product. Outside a section: null on the storefront. The editor renders a widget alone, so there
+     * it prints the notice and previews the section's product (else the page's), and the editor CSS shows the one
+     * that fits where it sits.
+     *
+     * @return \FluentCart\App\Models\Product|null
+     */
+    protected function buySectionProduct(string $notice)
+    {
+        $product = RenderHelper::parentProduct('buy_section');
+        if (!$product && \Elementor\Plugin::$instance->editor->is_edit_mode()) {
+            $this->renderPlaceholder($notice, 'fct-buy-section-child-notice');
+            $product = $this->editorParentProduct('buy_section') ?: fluent_cart_get_current_product() ?: $this->getPreviewProduct();
+        }
+
+        if ($product) {
+            $product->loadMissing(['detail', 'variants']);
+        }
+
+        return $product;
+    }
+
+    /**
+     * Core's part colours and sizes ({part}_color, {part}_font_size). No CSS selectors: core's stylesheet matches
+     * the variables in the root's style attribute, so render() prints them there.
+     *
+     * @param array $colors [key => label]
+     * @param array $sizes  [key => label]
+     */
+    protected function registerPartStyleControls(array $colors, array $sizes)
+    {
+        $this->start_controls_section('parts_style_section', [
+            'label' => esc_html__('Parts', 'fluent-cart-elementor-blocks'),
+            'tab'   => Controls_Manager::TAB_STYLE,
+        ]);
+
+        foreach ($colors as $key => $label) {
+            $this->add_control($key, [
+                'label'   => $label,
+                'type'    => Controls_Manager::COLOR,
+                'default' => '',
+            ]);
+        }
+
+        foreach ($sizes as $key => $label) {
+            $this->add_control($key, [
+                'label'      => $label,
+                'type'       => Controls_Manager::SLIDER,
+                'size_units' => ['px', 'em', 'rem'],
+                'range'      => ['px' => ['min' => 8, 'max' => 64]],
+            ]);
+        }
+
+        $this->end_controls_section();
+    }
+
+    // As core's RenderHelper::partStyleVars(), also taking Elementor's rgba() and global colours.
+    protected function partStyleVars(string $prefix, array $parts): string
+    {
+        $settings = $this->get_settings_for_display();
+        $vars = '';
+        foreach ($parts as $part) {
+            $name = '--' . $prefix . '-' . str_replace('_', '-', $part);
+
+            $color = trim((string) ($settings[$part . '_color'] ?? ''));
+            if (preg_match('/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([0-9\s.,%deg\/]+\)|var\(--e-global-color-[a-z0-9-]+\))$/i', $color)) {
+                $vars .= $name . '-color:' . $color . ';';
+            }
+
+            $size = $settings[$part . '_font_size'] ?? null;
+            if (is_array($size) && is_numeric($size['size'] ?? '') && in_array($size['unit'] ?? '', ['px', 'em', 'rem'], true)) {
+                $vars .= $name . '-size:' . (float) $size['size'] . $size['unit'] . ';';
+            }
+        }
+
+        return $vars;
+    }
+}
