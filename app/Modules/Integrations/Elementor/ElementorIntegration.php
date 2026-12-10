@@ -137,6 +137,12 @@ class ElementorIntegration
             'title' => esc_html__('FluentCart', 'fluent-cart-elementor-blocks'),
             'icon' => 'fa fa-shopping-cart',
         ]);
+
+        // Product widgets live here; product documents re-declare it, other pages need it too.
+        $elements_manager->add_category('fluent-cart-product', [
+            'title' => esc_html__('FluentCart Product', 'fluent-cart-elementor-blocks'),
+            'icon'  => 'fa fa-shopping-cart',
+        ]);
     }
 
     public function registerWidgets($widgets_manager)
