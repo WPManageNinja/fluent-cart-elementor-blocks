@@ -11,7 +11,7 @@ function wpEval(php, input = '') {
     return execFileSync('wp', ['eval', php, '--path=' + wpPath], { env, encoding: 'utf8' }).trim();
 }
 
-// Newest published product with 2–6 active variations, each with its own SKU and price.
+// Newest published product with 2–6 active one-time, in-stock variations, each with its own SKU and price.
 function findVariableProduct() {
     const json = wpEval(`
         global $wpdb;
@@ -20,6 +20,7 @@ function findVariableProduct() {
             WHERE v.item_status = 'active' AND v.sku <> ''
             GROUP BY v.post_id
             HAVING COUNT(*) BETWEEN 2 AND 6 AND COUNT(DISTINCT v.sku) = COUNT(*) AND COUNT(DISTINCT v.item_price) = COUNT(*)
+                AND SUM(v.payment_type <> 'onetime' OR v.stock_status <> 'in-stock') = 0
             ORDER BY v.post_id DESC LIMIT 1");
         $rows = $wpdb->get_results($wpdb->prepare("SELECT id, variation_title AS title, sku FROM {$wpdb->prefix}fct_product_variations
             WHERE post_id = %d AND item_status = 'active' ORDER BY serial_index, id", $id));
@@ -27,7 +28,7 @@ function findVariableProduct() {
     `);
     const product = JSON.parse(json);
     if (!product.id) {
-        throw new Error('No published product with 2–6 variations that have their own SKUs and prices');
+        throw new Error('No published product with 2–6 one-time, in-stock variations that have their own SKUs and prices');
     }
     return product;
 }
