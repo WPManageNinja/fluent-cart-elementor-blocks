@@ -83,20 +83,33 @@ jQuery(window).on('elementor/nested-element-type-loaded', register);
 const PARENTS = { [TYPE]: 'product_gallery' };
 const sentParents = {};
 
-function parentProducts(container) {
-    const chain = [];
-    for (let parent = container && container.parent; parent; parent = parent.parent) {
-        if (parent.model && PARENTS[parent.model.get('widgetType')]) {
-            chain.unshift(parent);
+// The models around a widget, outermost first. From the model tree: a widget can render before its view is placed.
+function ancestors(id, elements = elementor.elements, chain = []) {
+    for (const model of (elements && elements.models) || []) {
+        if (model.get('id') === id) {
+            return chain;
+        }
+        const found = ancestors(id, model.get('elements'), chain.concat(model));
+        if (found) {
+            return found;
         }
     }
+
+    return null;
+}
+
+function parentProducts(id) {
     const ids = {};
     let inherited = 0;
     // From the outermost parent in: one on Current Product shows the product of the parent around it.
-    chain.forEach((parent) => {
-        const settings = parent.settings;
+    (ancestors(id) || []).forEach((model) => {
+        const type = PARENTS[model.get('widgetType')];
+        if (!type) {
+            return;
+        }
+        const settings = model.get('settings');
         inherited = settings.get('source') === 'custom' ? parseInt(settings.get('product_id'), 10) || 0 : inherited;
-        ids[PARENTS[parent.model.get('widgetType')]] = inherited;
+        ids[type] = inherited;
         ids.current = inherited;
     });
 
@@ -117,7 +130,7 @@ function wrapRenderRequests() {
     ajax.addRequest = function (action, options, immediately) {
         const data = action === 'render_widget' && options && options.data && options.data.data;
         if (isProductWidget(data)) {
-            data.fctParents = parentProducts(elementor.getContainer(data.id));
+            data.fctParents = parentProducts(data.id);
             sentParents[data.id] = JSON.stringify(data.fctParents);
         }
         return addRequest.call(this, action, options, immediately);
@@ -135,7 +148,7 @@ function noteParents() {
     productWidgets().forEach((el) => {
         const id = el.getAttribute('data-id');
         if (sentParents[id] === undefined) {
-            sentParents[id] = JSON.stringify(parentProducts(elementor.getContainer(id)));
+            sentParents[id] = JSON.stringify(parentProducts(id));
         }
     });
 }
@@ -144,7 +157,7 @@ function refreshParents() {
     productWidgets().forEach((el) => {
         const id = el.getAttribute('data-id');
         const container = elementor.getContainer(id);
-        const parents = JSON.stringify(parentProducts(container));
+        const parents = JSON.stringify(parentProducts(id));
         // A pasted widget is new here; its copied markup may be for other parents.
         if (container && container.model.renderRemoteServer && sentParents[id] !== parents && (sentParents[id] !== undefined || parents !== '{}')) {
             container.model.renderRemoteServer();
