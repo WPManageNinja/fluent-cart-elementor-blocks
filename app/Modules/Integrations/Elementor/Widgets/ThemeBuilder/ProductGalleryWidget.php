@@ -107,4 +107,11 @@ class ProductGalleryWidget extends Widget_Base
     {
         $this->renderLayoutGallery();
     }
+
+    // A nested gallery's saved layout keeps its own type. With Flexbox Container off there is none, and the editor
+    // fails to load on a child it can't build, so the layout is skipped.
+    protected function _get_default_child_type(array $element_data)
+    {
+        return \Elementor\Plugin::$instance->elements_manager->get_element_types($element_data['elType'] ?? '') ?: false;
+    }
 }

@@ -61,6 +61,13 @@ class GalleryContentWidget extends Widget_Base
             'default'      => 'yes',
         ]);
 
+        // The image has no width of its own, so in a row container it shrinks to nothing: fill it, as Elementor's Video widget.
+        $this->add_control('container_fill', [
+            'type'      => Controls_Manager::HIDDEN,
+            'default'   => 'yes',
+            'selectors' => ['{{WRAPPER}}' => 'width: var(--container-widget-width); --flex-grow: var(--container-widget-flex-grow);'],
+        ]);
+
         $this->end_controls_section();
 
         // Core's variables on the image box, as the block's settings; unset, the store's colours show.

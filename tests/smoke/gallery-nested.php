@@ -122,9 +122,19 @@ $test->check(strpos($selectors($content, 'content_border_radius'), '--fct-contai
 $test->check(strpos($selectors($content, 'content_border_width'), 'border-width') !== false, 'Border Width sets border-width');
 $test->check(strpos($selectors($content, 'content_border_color'), '--fct-single-product-border-color') !== false, 'Border Colour sets --fct-single-product-border-color');
 $test->check(strpos($selectors($content, 'content_background'), 'background-color') !== false, 'Background sets background-color');
+$test->check(strpos($selectors($content, 'container_fill'), '--flex-grow: var(--container-widget-flex-grow)') !== false && ($content->get_controls('container_fill')['default'] ?? '') === 'yes', 'Gallery Content fills a row container, as Elementor\'s Video widget');
 foreach (['content_border_color', 'content_background'] as $id) {
     $test->same((string) ($content->get_controls($id)['default'] ?? ''), '', "{$id} has no colour of its own, so the store's colour shows");
 }
+
+// The flat gallery (no Flexbox Container) skips a saved layout whose element type is missing; the editor fails on it.
+$flatWidget = function (array $elements) {
+    return new ProductGalleryWidget(['id' => 'fcgal2', 'elType' => 'widget', 'widgetType' => 'fluentcart_product_gallery', 'settings' => [], 'elements' => $elements], (new ProductGalleryWidget())->get_default_args());
+};
+$missing = fceContainer([fceChild('fluentcart_gallery_content')]);
+$missing['elType'] = 'fce-no-such-type';
+$test->same(count($flatWidget([$missing])->get_raw_data()['elements']), 0, 'flat gallery: a saved layout of a missing element type is skipped');
+$test->same(count($flatWidget([fceContainer([fceChild('fluentcart_gallery_content')])])->get_raw_data()['elements']), 1, 'flat gallery: a saved layout of a registered type is kept');
 
 // The editor attaches the gallery's container itself, so the gallery prints a slot for it and not the children.
 $editor = \Elementor\Plugin::$instance->editor;
