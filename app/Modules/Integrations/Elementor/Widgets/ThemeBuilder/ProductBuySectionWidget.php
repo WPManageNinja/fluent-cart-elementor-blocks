@@ -8,8 +8,7 @@ use Elementor\Group_Control_Typography;
 use Elementor\Group_Control_Border;
 use Elementor\Group_Control_Box_Shadow;
 use Elementor\Group_Control_Background;
-use FluentCart\App\Modules\Templating\AssetLoader;
-use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductBuySectionTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 if (!defined('ABSPATH')) {
@@ -19,31 +18,7 @@ if (!defined('ABSPATH')) {
 class ProductBuySectionWidget extends Widget_Base
 {
     use ProductWidgetTrait;
-
-    public function get_name()
-    {
-        return 'fluentcart_product_buy_section';
-    }
-
-    public function get_title()
-    {
-        return esc_html__('Product Buy Section', 'fluent-cart-elementor-blocks');
-    }
-
-    public function get_icon()
-    {
-        return 'eicon-product-meta fluent-cart-widget-icon';
-    }
-
-    public function get_categories()
-    {
-        return ['fluent-cart-product'];
-    }
-
-    public function get_keywords()
-    {
-        return ['product', 'buy', 'cart', 'purchase', 'variants', 'fluent'];
-    }
+    use ProductBuySectionTrait;
 
     public static function registerBuySectionStyleControls($widget, $selector = '{{WRAPPER}} .fct_buy_section')
     {
@@ -292,54 +267,18 @@ class ProductBuySectionWidget extends Widget_Base
 
     protected function register_controls()
     {
-        $this->start_controls_section(
-            'content_section',
-            [
-                'label' => esc_html__('Content', 'fluent-cart-elementor-blocks'),
-                'tab'   => Controls_Manager::TAB_CONTENT,
-            ]
-        );
-
-        $this->registerProductSourceControls();
-
-        $this->end_controls_section();
-
-        // Button Style Section
-        $this->start_controls_section(
-            'button_style_section',
-            [
-                'label' => esc_html__('Buttons', 'fluent-cart-elementor-blocks'),
-                'tab'   => Controls_Manager::TAB_STYLE,
-            ]
-        );
-
-        static::registerBuySectionStyleControls($this);
-
-        $this->end_controls_section();
+        $this->registerBuySectionControls();
     }
 
     protected function render()
     {
-        $settings = $this->get_settings_for_display();
-        $product = $this->getProduct($settings);
+        $this->renderDefaultBuySection();
+    }
 
-        if (!$product) {
-            $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
-            return;
-        }
-
-        AssetLoader::loadSingleProductAssets();
-
-        $renderer = new ProductRenderer($product);
-
-        ob_start();
-        $renderer->renderBuySection();
-        $content = ob_get_clean();
-
-        if ($content === '') {
-            return;
-        }
-
-        echo '<div class="fluentcart-product-buy-section">' . $content . '</div>';
+    // A nested Buy Section's saved layout keeps its own type. With Flexbox Container off there is none, and the editor
+    // fails to load on a child it can't build, so the layout is skipped.
+    protected function _get_default_child_type(array $element_data)
+    {
+        return \Elementor\Plugin::$instance->elements_manager->get_element_types($element_data['elType'] ?? '') ?: false;
     }
 }

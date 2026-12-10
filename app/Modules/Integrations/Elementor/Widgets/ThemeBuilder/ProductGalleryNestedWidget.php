@@ -5,7 +5,7 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\T
 use Elementor\Modules\NestedElements\Base\Widget_Nested_Base;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCart\App\Services\Renderer\ProductRenderer;
-use FluentCart\App\Services\Renderer\RenderHelper;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\NestedProductParentTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductGalleryTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
@@ -21,6 +21,9 @@ class ProductGalleryNestedWidget extends Widget_Nested_Base
 {
     use ProductWidgetTrait;
     use ProductGalleryTrait;
+    use NestedProductParentTrait;
+
+    const PARENT = 'product_gallery';
 
     // The editor puts the gallery's container in here; the editor script renders this widget on the server.
     const CHILDREN_SLOT = '<div class="fct-gallery-elementor-children"></div>';
@@ -101,39 +104,9 @@ class ProductGalleryNestedWidget extends Widget_Nested_Base
         if ($isEditor) {
             echo $slot; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- constant markup
         } else {
-            RenderHelper::renderWithProduct($product, function () {
-                foreach ($this->get_children() as $child) {
-                    $child->print_element();
-                }
-            }, 'product_gallery');
+            $this->renderChildrenWithProduct($product);
         }
         $renderer->renderGalleryWrapperEnd();
         echo '</div>';
-    }
-
-    // The editor opens with each widget's markup rendered here one by one, not through render(): give the
-    // gallery's widgets its product there too.
-    public function get_raw_data($with_html_content = false)
-    {
-        $product = $with_html_content ? $this->getProduct($this->get_settings_for_display()) : null;
-        if (!$product) {
-            return parent::get_raw_data($with_html_content);
-        }
-
-        return RenderHelper::renderWithProduct($product, function () {
-            return parent::get_raw_data(true);
-        }, 'product_gallery');
-    }
-
-    // As the core block's "has inner blocks": anything in the gallery's container.
-    private function hasLayoutWidgets(): bool
-    {
-        foreach ($this->get_children() as $child) {
-            if ($child->get_children()) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
