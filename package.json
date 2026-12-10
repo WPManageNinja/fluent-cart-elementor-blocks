@@ -12,12 +12,14 @@
     "test:static": "bash tests/bin/run-all.sh static",
     "test:smoke": "bash tests/bin/run-all.sh smoke",
     "test:integration": "bash tests/bin/run-all.sh integration",
-    "zip": "node resources/dev/zip.js"
+    "zip": "node resources/dev/zip.js",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "lodash": "^4.17.23"
   },
   "devDependencies": {
+    "@playwright/test": "1.59.1",
     "glob": "^13.0.0",
     "resolve-url-loader": "^5.0.0",
     "sass": "^1.97.3",
