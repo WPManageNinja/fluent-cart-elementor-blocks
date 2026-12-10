@@ -35,7 +35,16 @@ class TabsWidget extends Widget_Nested_Base
             }
         });
     }
-    document.addEventListener('DOMContentLoaded', openShown);
+    document.addEventListener('DOMContentLoaded', function () {
+        openShown();
+        // A Tabs widget in a closed tab has no shown tab yet: check again once it shows (its outer tab opens).
+        if (window.ResizeObserver) {
+            var resize = new ResizeObserver(openShown);
+            document.querySelectorAll('.elementor-widget-fluent_cart_tabs > .fct-tabs').forEach(function (root) {
+                resize.observe(root);
+            });
+        }
+    });
     window.addEventListener('resize', openShown);
 })();
 JS;
