@@ -2,6 +2,7 @@
 
 namespace FluentCartElementorBlocks\App\Http\Controllers;
 
+use FluentCart\App\Helpers\Helper;
 use FluentCart\App\Models\Product;
 use FluentCart\App\Models\ProductVariation;
 use FluentCart\Framework\Http\Request\Request;
@@ -56,6 +57,11 @@ class ProductController extends Controller
         $formattedProducts = [];
 
         foreach ($products as $product) {
+            $detail = $product->detail;
+            if ($detail && $detail->manage_stock && $detail->stock_availability !== Helper::IN_STOCK) {
+                continue;
+            }
+
             $formatted = [
                 'value' => 'product_' . $product->ID,
                 'label' => $product->post_title,
@@ -65,8 +71,7 @@ class ProductController extends Controller
 
             $children = [];
             foreach ($variants as $variant) {
-                // The storefront's rule: stock module, product stock, bundle children.
-                if (!$product->stockAllowsSale($variant)) {
+                if ($variant->manage_stock && $variant->stock_status !== Helper::IN_STOCK) {
                     continue;
                 }
                 $pushedVariationIds[] = $variant->id;
@@ -98,8 +103,15 @@ class ProductController extends Controller
                 if ($subscription_status == 'not_subscribable' && $variant->payment_type === 'subscription') {
                     continue;
                 }
+                if ($variant->manage_stock && $variant->stock_status !== Helper::IN_STOCK) {
+                    continue;
+                }
                 $product = $variant->product;
-                if (!$product || !$product->stockAllowsSale($variant)) {
+                if (!$product) {
+                    continue;
+                }
+                $detail = $product->detail;
+                if ($detail && $detail->manage_stock && $detail->stock_availability !== Helper::IN_STOCK) {
                     continue;
                 }
                 if (isset($formattedProducts[$product->ID])) {

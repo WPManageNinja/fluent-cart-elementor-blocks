@@ -2,12 +2,12 @@
  * Sync standalone FluentCart product widgets with the active variation.
  *
  * Listens to core's `fluentCartSingleProductVariationChanged` event and
- * re-applies SKU, Stock, Package Description, variant price, Add to Cart /
- * Buy Now button state, and gallery image updates to widgets dropped as
- * separate Elementor blocks in a Theme Builder Single Product template —
- * i.e. outside core's per-pricing-section scope. Only the picked product's
- * elements (nearest data-product-id) change; skips elements core manages and
- * related-products lists / product cards.
+ * re-applies SKU, Stock, Package Description, variant price and gallery image
+ * updates to widgets dropped as separate Elementor blocks in a Theme Builder
+ * Single Product template, i.e. outside core's per-pricing-section scope.
+ * Only the picked product's elements (nearest data-product-id) change; skips
+ * elements core manages and related-products lists / product cards.
+ * Add to Cart / Buy Now widgets keep their own variant, as in core.
  */
 (function () {
     'use strict';
@@ -137,70 +137,6 @@
         });
     }
 
-    function syncAddToCart(variationId, status, paymentType, variantName, productId) {
-        var vars = window.fluentcart_single_product_vars || {};
-        var outOfStock = (vars.out_of_stock_status || 'out-of-stock').toString();
-        var isOutOfStock = status === outOfStock;
-        var isSubscription = paymentType === 'subscription';
-
-        document.querySelectorAll('[data-fluent-cart-add-to-cart-button]').forEach(function (btn) {
-            if (!shouldUpdate(btn, productId)) return;
-
-            btn.setAttribute('data-cart-id', variationId);
-            var textEl = btn.querySelector('.text');
-
-            if (isOutOfStock) {
-                btn.setAttribute('disabled', 'disabled');
-                btn.classList.add('out-of-stock');
-                btn.classList.remove('is-hidden');
-                if (textEl && vars.out_of_stock_button_text) {
-                    textEl.textContent = vars.out_of_stock_button_text;
-                }
-            } else {
-                btn.removeAttribute('disabled');
-                btn.classList.remove('out-of-stock');
-                if (textEl && vars.cart_button_text) {
-                    textEl.textContent = vars.cart_button_text;
-                }
-                if (isSubscription) {
-                    btn.classList.add('is-hidden');
-                } else {
-                    btn.classList.remove('is-hidden');
-                }
-            }
-
-            if (variantName) {
-                var baseText = textEl ? textEl.textContent.trim() : btn.textContent.trim();
-                btn.setAttribute('aria-label', baseText + ' - ' + variantName);
-            }
-        });
-    }
-
-    function syncBuyNow(variationId, status, variantName, productId) {
-        var vars = window.fluentcart_single_product_vars || {};
-        var outOfStock = (vars.out_of_stock_status || 'out-of-stock').toString();
-        var isOutOfStock = status === outOfStock;
-
-        document.querySelectorAll('[data-fluent-cart-direct-checkout-button]').forEach(function (btn) {
-            if (!shouldUpdate(btn, productId)) return;
-
-            if (isOutOfStock) {
-                btn.removeAttribute('href');
-                btn.classList.add('is-hidden');
-            } else {
-                var quantity = btn.dataset.quantity || '1';
-                var baseUrl = btn.getAttribute('data-url') || '';
-                btn.setAttribute('href', baseUrl + variationId + '&quantity=' + quantity);
-                btn.setAttribute('data-cart-id', variationId);
-                btn.classList.remove('is-hidden');
-            }
-
-            if (variantName) {
-                btn.setAttribute('aria-label', btn.textContent.trim() + ' - ' + variantName);
-            }
-        });
-    }
-
     window.addEventListener('fluentCartSingleProductVariationChanged', function (e) {
         var variationId = e.detail && e.detail.variationId;
         var productId = e.detail && e.detail.productId;
@@ -219,14 +155,10 @@
         if (!button) return;
 
         var status = button.dataset.itemStock;
-        var paymentType = button.dataset.paymentType;
-        var variantName = button.getAttribute('aria-label') || '';
 
         syncSku(button.dataset.sku || '', productId);
         syncStock(status, productId);
         syncPackage(button.dataset.packageInfo || '', productId);
-        syncAddToCart(variationId, status, paymentType, variantName, productId);
-        syncBuyNow(variationId, status, variantName, productId);
     });
 
     document.addEventListener('click', function (e) {

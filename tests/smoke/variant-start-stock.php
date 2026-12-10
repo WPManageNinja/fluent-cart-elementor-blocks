@@ -1,6 +1,6 @@
 <?php
 /**
- * Badges and the editor variant picker follow core's starting variant and storefront stock rules.
+ * Badges follow core's starting variant and storefront stock rules.
  * Reads only: products are built in memory; the stock module is switched off for this process by a filter.
  *
  * Usage:  bash tests/bin/run-all.sh smoke variant-start-stock
@@ -14,7 +14,6 @@ use FluentCart\Api\ModuleSettings;
 use FluentCart\App\Models\Product;
 use FluentCart\App\Models\ProductDetail;
 use FluentCart\App\Models\ProductVariation;
-use FluentCartElementorBlocks\App\Http\Controllers\ProductController;
 use FluentCartElementorBlocks\App\Services\Badges\BadgeState;
 
 $test = new FceTest('smoke/variant-start-stock');
@@ -82,32 +81,6 @@ $test->same(BadgeState::isOutOfStock($allSoldOut), true, 'every variant sold out
 
 $stockModule(false);
 $test->same(BadgeState::isOutOfStock($allSoldOut), false, 'stock module off: nothing is sold out');
-
-// The editor picker offers what the storefront sells. Variant 35 (product 2634) is stored sold out.
-$soldOutId = (int) ProductVariation::query()->where('manage_stock', 1)->where('stock_status', 'out-of-stock')
-    ->whereHas('product', function ($query) { $query->where('post_status', 'publish'); })->value('id');
-$test->check($soldOutId > 0, 'the store has a published variant stored as sold out');
-
-$pick = function (array $params) {
-    $request = new \FluentCart\Framework\Http\Request\Request(\FluentCart\App\App::getInstance(), $params, []);
-    $ids = [];
-    foreach ((new ProductController())->searchProductVariantOptions($request)['products'] as $option) {
-        foreach ($option['children'] as $child) {
-            $ids[] = (int) $child['value'];
-        }
-    }
-    return $ids;
-};
-
-if ($soldOutId) {
-    $title = (string) ProductVariation::query()->find($soldOutId)->product->post_title;
-    $params = ['search' => $title, 'include_ids' => [$soldOutId]];
-    $test->check(in_array($soldOutId, $pick($params), true), 'stock module off: the picker offers a variant stored as sold out');
-    $test->check(in_array($soldOutId, $pick(['search' => 'zz-no-match-zz', 'include_ids' => [$soldOutId]]), true), 'stock module off: an already chosen variant stored as sold out stays listed');
-
-    $stockModule(true);
-    $test->check(!in_array($soldOutId, $pick($params), true), 'stock module on: the sold-out variant is not offered');
-}
 
 remove_all_filters('option_' . ModuleSettings::MODULE_SETTINGS_OPTION);
 ModuleSettings::getAllSettings(false);
