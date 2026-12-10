@@ -60,6 +60,33 @@
                 // Opt-in via the control's `multiple` setting; the single pickers are untouched.
                 var isMultiple = !!this.model.get('multiple');
 
+                // `product_control` names the widget's product setting: only that product's variations are offered.
+                var productControl = this.model.get('product_control');
+                var settings = this.container && this.container.settings;
+                var productVariants = function (term) {
+                    var productId = productControl && settings ? parseInt(settings.get(productControl), 10) : 0;
+                    if (!productId) {
+                        return $.Deferred().resolve({ products: [] }).promise();
+                    }
+
+                    return $.ajax({
+                        url: fluentCartElementor.restUrl + 'products/' + productId,
+                        dataType: 'json',
+                        headers: { 'X-WP-Nonce': fluentCartElementor.nonce },
+                        data: { 'with': ['variants'] }
+                    }).then(function (data) {
+                        var product = (data && data.product) || {};
+                        var needle = (term || '').toLowerCase();
+                        var children = $.map(product.variants || [], function (variant) {
+                            var label = variant.variation_title || ('#' + variant.id);
+
+                            return label.toLowerCase().indexOf(needle) === -1 ? null : { value: variant.id, label: label };
+                        });
+
+                        return { products: [{ label: product.post_title, children: children }] };
+                    });
+                };
+
                 var options = {
                     multiple: isMultiple,
                     allowClear: true,
@@ -110,7 +137,10 @@
                                 results: results
                             };
                         },
-                        cache: true
+                        cache: true,
+                        transport: productControl ? function (params, success, failure) {
+                            return productVariants(params.data.search).then(success, failure);
+                        } : undefined
                     },
                     // 0 (not 1) so opening the control immediately shows the
                     // variant list (searchProductVariantOptions returns the first
@@ -128,7 +158,27 @@
                     return id;
                 });
 
-                if (initialIds.length) {
+                if (productControl) {
+                    // A new product: its variation must be picked again.
+                    this.listenTo(settings, 'change:' + productControl, function () {
+                        $select.val(null).trigger('change.select2');
+                        self.setValue('');
+                    });
+
+                    if (initialIds.length) {
+                        // A saved variation of another product is cleared, not shown as if it applied.
+                        productVariants('').then(function (data) {
+                            var child = $.grep(data.products.length ? data.products[0].children : [], function (item) {
+                                return String(item.value) === String(initialIds[0]);
+                            })[0];
+                            if (child) {
+                                $select.append(new Option(child.label, child.value, true, true)).trigger('change.select2');
+                            } else {
+                                self.setValue('');
+                            }
+                        });
+                    }
+                } else if (initialIds.length) {
                     $.ajax({
                         url: fluentCartElementor.restUrl + 'products/search-product-variant-options',
                         dataType: 'json',
