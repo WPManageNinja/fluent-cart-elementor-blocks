@@ -59,7 +59,7 @@ class BadgeState
             return $state;
         }
 
-        $variant = ProductRenderer::startingVariant($product);
+        $variant = self::startingVariant($product);
 
         if ($variant) {
             $discount = self::discountPercent($variant);
@@ -86,7 +86,27 @@ class BadgeState
             return false;
         }
 
+        // Core 2.3.4 and older has no stockAllowsSale().
+        if (!method_exists($product, 'stockAllowsSale')) {
+            return $product->detail->stock_availability === Helper::OUT_OF_STOCK;
+        }
+
         return !$product->stockAllowsSale();
+    }
+
+    /**
+     * Core's starting variant; on core 2.3.4 and older, the stored default else the first eligible variant.
+     */
+    public static function startingVariant(Product $product)
+    {
+        if (method_exists(ProductRenderer::class, 'startingVariant')) {
+            return ProductRenderer::startingVariant($product);
+        }
+
+        $eligible = self::eligibleVariants($product);
+        $storedId = $product->detail ? $product->detail->default_variation_id : null;
+
+        return ($storedId ? $eligible->firstWhere('id', $storedId) : null) ?: $eligible->first();
     }
 
     /**
