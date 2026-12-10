@@ -301,14 +301,24 @@ class ProductBuySectionWidget extends Widget_Base
         };
 
         echo '<div class="fluentcart-product-buy-section">';
-        $renderer->renderBuySectionWrapperStart();
+        // Cores before 2.3.4 have no section wrapper methods: print core's markup.
+        $hasWrapper = method_exists($renderer, 'renderBuySectionWrapperStart');
+        if ($hasWrapper) {
+            $renderer->renderBuySectionWrapperStart();
+        } else {
+            echo '<div data-fluent-cart-product-pricing-section data-product-id="' . esc_attr($product->ID) . '" class="fct_buy_section">';
+        }
         // Older core has no parent product: the widgets inside use their own product setting.
         if (method_exists(RenderHelper::class, 'renderWithProduct')) {
             RenderHelper::renderWithProduct($product, $print, 'buy_section');
         } else {
             $print();
         }
-        $renderer->renderBuySectionWrapperEnd();
+        if ($hasWrapper) {
+            $renderer->renderBuySectionWrapperEnd();
+        } else {
+            echo '</div>';
+        }
         echo '</div>';
     }
 
