@@ -97,10 +97,10 @@ trait ProductWidgetTrait
     /**
      * Render placeholder message in the editor when no product is available.
      */
-    protected function renderPlaceholder($message)
+    protected function renderPlaceholder($message, $class = '')
     {
         if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
-            echo '<div class="fluent-cart-placeholder" style="text-align:center; padding: 20px; background: #f0f0f1; border: 1px dashed #ccc;">';
+            echo '<div class="' . esc_attr(trim('fluent-cart-placeholder ' . $class)) . '" style="text-align:center; padding: 20px; background: #f0f0f1; border: 1px dashed #ccc;">';
             echo '<p>' . esc_html($message) . '</p>';
             echo '</div>';
         }

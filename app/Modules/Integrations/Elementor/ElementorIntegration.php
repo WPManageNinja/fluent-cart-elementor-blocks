@@ -35,6 +35,8 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\StoreLo
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\TabsWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductTitleWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductGalleryWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductGalleryNestedWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\GalleryContentWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductPriceWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductStockWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductExcerptWidget;
@@ -160,7 +162,12 @@ class ElementorIntegration
 
         // Theme Builder product widgets
         $widgets_manager->register(new ProductTitleWidget());
-        $widgets_manager->register(new ProductGalleryWidget());
+        if (static::canNestGallery()) {
+            $widgets_manager->register(new ProductGalleryNestedWidget());
+            $widgets_manager->register(new GalleryContentWidget());
+        } else {
+            $widgets_manager->register(new ProductGalleryWidget());
+        }
         $widgets_manager->register(new ProductPriceWidget());
         $widgets_manager->register(new ProductStockWidget());
         $widgets_manager->register(new ProductSkuWidget());
@@ -309,6 +316,17 @@ class ElementorIntegration
             Enqueue::script(
                 'fluent-cart-elementor-tabs-editor',
                 'elementor/tabs-editor.js',
+                ['elementor-editor', 'jquery'],
+                FLUENTCART_ELEMENTOR_BLOCKS_VERSION,
+                true
+            );
+        }
+
+        // Product Gallery's nested-element type for the editor.
+        if (static::canNestGallery()) {
+            Enqueue::script(
+                'fluent-cart-elementor-gallery-editor',
+                'elementor/gallery-editor.js',
                 ['elementor-editor', 'jquery'],
                 FLUENTCART_ELEMENTOR_BLOCKS_VERSION,
                 true
@@ -615,8 +633,30 @@ class ElementorIntegration
             && class_exists('\Elementor\Modules\NestedElements\Base\Widget_Nested_Base');
     }
 
+    // Product Gallery takes Gallery Content and Controls: needs core's parent product (#3982) and Elementor's nested
+    // widgets, which need its Flexbox Container. Otherwise the gallery stays the flat widget it was.
+    public static function canNestGallery(): bool
+    {
+        return method_exists('\FluentCart\App\Services\Renderer\RenderHelper', 'renderWithProduct')
+            && method_exists('\FluentCart\App\Services\Renderer\ProductRenderer', 'renderGalleryThumb')
+            && class_exists('\Elementor\Modules\NestedElements\Base\Widget_Nested_Base')
+            && \Elementor\Plugin::$instance->experiments->is_feature_active('nested-elements');
+    }
+
+    // In the editor a gallery part renders alone, with a notice and a preview: the notice shows outside a gallery,
+    // the preview inside one. The gallery's slot for its container takes no room in its layout.
+    const GALLERY_EDITOR_CSS = '.elementor-widget-fluentcart_product_gallery .fct-gallery-child-notice { display: none; }'
+        . ' .fct-gallery-child-notice ~ :not(.elementor-widget-fluentcart_product_gallery *) { display: none; }'
+        . ' [data-fct-product-gallery] > .fct-gallery-elementor-children { display: contents; }';
+
     public function enqueuePreviewStyles()
     {
+        if (static::canNestGallery()) {
+            wp_register_style('fluent-cart-elementor-gallery-editor', false, [], FLUENTCART_ELEMENTOR_BLOCKS_VERSION);
+            wp_enqueue_style('fluent-cart-elementor-gallery-editor');
+            wp_add_inline_style('fluent-cart-elementor-gallery-editor', static::GALLERY_EDITOR_CSS);
+        }
+
         // Tabs in the canvas look like the page: core's look; the editor script picks the open tab. Each tab's
         // title and container sit together in the markup, so above 600 px (the widget's width, as core) a grid lines
         // the titles up as one row that scrolls sideways, the open container below, as wide as the widget.
