@@ -110,6 +110,7 @@ $test->check((bool) preg_match('#class="fct_buy_section".*data-fluent-cart-produ
 $types = \Elementor\Plugin::$instance->widgets_manager->get_widget_types();
 $control = (array) $types['fluentcart_product_sku']->get_controls('variant_id');
 $test->same([$control['type'] ?? '', $control['condition'] ?? []], ['fluent_product_variation_select', ['source' => 'custom']], 'a variation picker for a picked product');
+$test->same($control['product_control'] ?? '', 'product_id', 'the picker offers only variations of the widget\'s product');
 
 // Editor: rendered alone, the editor script says it sits in a section and which product that shows.
 $editor = \Elementor\Plugin::$instance->editor;
@@ -118,6 +119,9 @@ $html = fceSkuElement($base + ['variant_id' => (string) $pin->id], ['fctParents'
 $test->check(strpos($html, fceCoreSku($section)) !== false, 'editor re-render in a section: the section\'s product');
 $html = fceSkuElement($base + ['variant_id' => (string) $pin->id], ['fctParents' => ['product_gallery' => $section->ID, 'current' => $section->ID]]);
 $test->check(strpos($html, 'data-fct-pinned-variant="' . $pin->id . '"') !== false, 'editor re-render outside a section: its pinned variant');
+$test->check(strpos($html, 'fluent-cart-placeholder') === false, 'editor: no notice for a variant of the product');
+$html = fceSkuElement($base + ['variant_id' => (string) $section->variants->first()->id]);
+$test->check(strpos($html, 'fluent-cart-placeholder') !== false && strpos($html, fceCoreSku($pinnedProduct)) !== false, 'editor: a variant of another product shows a notice and the starting variant');
 $editor->set_edit_mode(false);
 
 $test->finish();

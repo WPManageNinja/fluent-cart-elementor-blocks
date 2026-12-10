@@ -72,6 +72,7 @@ trait BuySectionChildTrait
             'type'        => 'fluent_product_variation_select',
             'label_block' => true,
             'default'     => '',
+            'product_control' => 'product_id',
             'placeholder' => esc_html__('Search for a variation...', 'fluent-cart-elementor-blocks'),
             'description' => esc_html__('A variation of the selected product, shown on load. A shopper\'s pick still changes it.', 'fluent-cart-elementor-blocks'),
             'condition'   => ['source' => 'custom'],
@@ -94,8 +95,14 @@ trait BuySectionChildTrait
     protected function pinnedVariant($product, array $settings)
     {
         $variantId = ($settings['source'] ?? '') === 'custom' ? absint($settings['variant_id'] ?? 0) : 0;
+        $variant = $variantId ? $product->variants->firstWhere('id', $variantId) : null;
 
-        return $variantId ? $product->variants->firstWhere('id', $variantId) : null;
+        // The storefront shows the starting variation; the editor says why the saved one is not used.
+        if ($variantId && !$variant) {
+            $this->renderPlaceholder(__('The selected variation is not a variation of this product. Pick one again.', 'fluent-cart-elementor-blocks'));
+        }
+
+        return $variant;
     }
 
     /**
