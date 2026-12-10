@@ -122,8 +122,12 @@ function parentProducts(id) {
     return ids;
 }
 
+// Product widgets, and the buttons that follow a Buy Section they sit in.
+const PRODUCT_WIDGETS = '[data-widget_type^="fluentcart_"], [data-widget_type^="fluent_cart_add_to_cart."], [data-widget_type^="fluent_cart_buy_now."]';
+
 function isProductWidget(data) {
-    return data && typeof data.widgetType === 'string' && data.widgetType.indexOf('fluentcart_') === 0;
+    return data && typeof data.widgetType === 'string'
+        && (data.widgetType.indexOf('fluentcart_') === 0 || data.widgetType === 'fluent_cart_add_to_cart' || data.widgetType === 'fluent_cart_buy_now');
 }
 
 function wrapRenderRequests() {
@@ -146,7 +150,7 @@ function wrapRenderRequests() {
 function productWidgets() {
     const doc = elementor.$preview && elementor.$preview[0] && elementor.$preview[0].contentDocument;
 
-    return doc ? doc.querySelectorAll('[data-widget_type^="fluentcart_"][data-id]') : [];
+    return doc ? doc.querySelectorAll(PRODUCT_WIDGETS) : [];
 }
 
 // Widgets the editor opened with were rendered on the server with their parents' product: note it before a command.
