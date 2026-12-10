@@ -81,6 +81,10 @@ $html = fceVpHtml($product, [
 ]);
 $test->same(substr_count($html, 'style="--fct-vp-compare-color:#a39b90;--fct-vp-terms-size:0.9rem;--fct-vp-sale-color:rgb(200, 0, 0);"'), $product->variants->count(), 'part styles are on every price\'s root; a value that is not a colour is dropped');
 
+// Core gives the price a top margin in a section; the block's margin replaces it, so this one must reach the price.
+$margin = wp_json_encode($types['fluentcart_variation_price']->get_controls('price_margin')['selectors'] ?? []);
+$test->check(strpos($margin, '.fct-variation-price') !== false && strpos($margin, 'margin:') !== false, 'Margin sets the price\'s own margin');
+
 foreach (['compare_color', 'sale_color', 'terms_color', 'suffix_color', 'text_color'] as $id) {
     $test->same((string) ($types['fluentcart_variation_price']->get_controls($id)['default'] ?? ''), '', "{$id} has no colour of its own");
 }

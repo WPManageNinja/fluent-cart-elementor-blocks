@@ -66,6 +66,14 @@ class VariationPriceWidget extends Widget_Base
             'selectors' => ['{{WRAPPER}} .fct-variation-price' => 'color: {{VALUE}};'],
         ]);
 
+        // On the price itself, as the block's margin: core gives it a top margin in a section.
+        $this->add_responsive_control('price_margin', [
+            'label'      => esc_html__('Margin', 'fluent-cart-elementor-blocks'),
+            'type'       => Controls_Manager::DIMENSIONS,
+            'size_units' => ['px', 'em', 'rem', '%'],
+            'selectors'  => ['{{WRAPPER}} .fct-variation-price' => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};'],
+        ]);
+
         $this->end_controls_section();
 
         $this->registerPartStyleControls([
