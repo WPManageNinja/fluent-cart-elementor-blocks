@@ -64,5 +64,11 @@
         'name' => 'single-product-sync',
         'src' => 'resources/elementor/single-product-sync.js',
         'isEntry' => true
+    ],
+    'resources/elementor/tabs-editor.js' => [
+        'file' => 'tabs-editor.js',
+        'name' => 'tabs-editor',
+        'src' => 'resources/elementor/tabs-editor.js',
+        'isEntry' => true
     ]
 ];
