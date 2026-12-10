@@ -4,6 +4,7 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\T
 
 use Elementor\Controls_Manager;
 use FluentCart\App\Services\Renderer\RenderHelper;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -42,6 +43,11 @@ trait BuySectionChildTrait
      */
     protected function enclosingBuySectionProduct()
     {
+        // A core without parent products has no nested Buy Section either.
+        if (!ElementorIntegration::canNestBuySection()) {
+            return null;
+        }
+
         $product = RenderHelper::parentProduct('buy_section');
         if (!$product) {
             $parents = $this->get_data('fctParents');
@@ -71,11 +77,13 @@ trait BuySectionChildTrait
             'condition'   => ['source' => 'custom'],
         ]);
 
-        $this->add_control('section_note', [
-            'type'            => Controls_Manager::RAW_HTML,
-            'raw'             => esc_html__('In a Buy Section it shows the section\'s product and follows its variation picker.', 'fluent-cart-elementor-blocks'),
-            'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
-        ]);
+        if (ElementorIntegration::canNestBuySection()) {
+            $this->add_control('section_note', [
+                'type'            => Controls_Manager::RAW_HTML,
+                'raw'             => esc_html__('In a Buy Section it shows the section\'s product and follows its variation picker.', 'fluent-cart-elementor-blocks'),
+                'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
+            ]);
+        }
     }
 
     /**
