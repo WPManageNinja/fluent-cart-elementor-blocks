@@ -109,6 +109,30 @@ $html = (string) ob_get_clean();
 wp_reset_postdata();
 $test->check(strpos($html, 'fct-gallery-thumb-controls') === false && strpos($html, 'fluent-cart-placeholder') === false, 'Gallery Controls outside a gallery prints nothing on the storefront');
 
+// Editor: the strip previews the gallery's product, on load and when it re-renders alone, not the page's.
+$variable->loadMissing(['detail', 'variants']);
+ob_start();
+(new ProductRenderer($variable))->renderGalleryThumbControls(null, 'data-scrollable-thumbs="no"', 'all');
+$expected = trim((string) ob_get_clean());
+$pageProduct = \FluentCart\App\Models\Product::query()->where('post_status', 'publish')->where('ID', '!=', $variable->ID)->orderBy('ID', 'DESC')->first();
+$editor = \Elementor\Plugin::$instance->editor;
+$editor->set_edit_mode(true);
+$GLOBALS['post'] = get_post($pageProduct->ID);
+setup_postdata($GLOBALS['post']);
+$gallery = \Elementor\Plugin::$instance->elements_manager->create_element_instance([
+    'id' => 'fcgal3', 'elType' => 'widget', 'widgetType' => 'fluentcart_product_gallery',
+    'settings' => ['source' => 'custom', 'product_id' => $variable->ID],
+    'elements' => [['id' => 'fcgalc3', 'elType' => 'container', 'isLocked' => true, 'settings' => ['content_width' => 'full'], 'elements' => [['id' => 'fcgw10', 'elType' => 'widget', 'widgetType' => 'fluentcart_gallery_controls', 'settings' => [], 'elements' => []]]]],
+]);
+$raw = $gallery->get_raw_data(true);
+$test->check(strpos($raw['elements'][0]['elements'][0]['htmlCache'], $expected) !== false, 'editor load: Gallery Controls previews the gallery\'s custom product');
+$element = \Elementor\Plugin::$instance->elements_manager->create_element_instance(['id' => 'fcgw11', 'elType' => 'widget', 'widgetType' => 'fluentcart_gallery_controls', 'settings' => [], 'elements' => [], 'fctParents' => ['product_gallery' => $variable->ID, 'current' => $variable->ID]]);
+ob_start();
+$element->print_element();
+$test->check(strpos((string) ob_get_clean(), $expected) !== false, 'editor re-render: Gallery Controls previews the product the editor sends for its gallery');
+$editor->set_edit_mode(false);
+wp_reset_postdata();
+
 // Style controls write core's variables onto the strip; colours default to none, so the store's show.
 $controls = $types['fluentcart_gallery_controls'];
 $selectors = function ($id) use ($controls) {
