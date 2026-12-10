@@ -17,3 +17,8 @@ composer.lock
 /refs/fluent-cart
 refs/Divi
 /.playwright-mcp
+
+#Playwright
+/test-results
+/playwright-report
+/.auth

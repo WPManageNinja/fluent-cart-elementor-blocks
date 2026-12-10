@@ -48,6 +48,19 @@ $test->finish(); // exits non-zero on any failure
 
 Live tests must not change store data. If one has to write, limit it to data the add-on creates, and say so in the file's docblock.
 
+## Browser tests
+
+`npm run test:e2e` runs the Playwright specs in `tests/e2e/` headless against `https://wp.test` (`HEADED=1` to watch). Each spec makes its own draft Elementor page through WP-CLI and deletes it after; products are only read. Once: `npm install`.
+
+| Env | Default | |
+|---|---|---|
+| `FCE_E2E_BASE_URL` | `https://wp.test` | site URL |
+| `FCE_E2E_USER` / `FCE_E2E_PASS` | `admin` / `123456` | admin login |
+| `FCE_E2E_WP_PATH` | `/Volumes/Projects/wp` | WordPress root for `wp` |
+| `FCE_E2E_FC_TREE` | none | FluentCart worktree to load (sets the `fc_tree` cookie and `FC_TREE` for WP-CLI) |
+
+The site loads the add-on from its plugin folder, so check out the branch under test there.
+
 ## No CI
 
 Like FluentCart core, the tests run locally: run `npm test` before you call a change done. There is no CI workflow.
