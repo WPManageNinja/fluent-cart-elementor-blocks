@@ -280,7 +280,7 @@ class BuyNowWidget extends Widget_Base
         ];
 
         ?>
-        <div class="fluent-cart-elementor-buy-now">
+        <div class="fluent-cart-elementor-buy-now" data-product-id="<?php echo esc_attr($product->ID); ?>">
             <?php
             (new ProductRenderer($product, ['default_variation_id' => $variantId]))->renderBuyNowButtonBlock($attributes);
             ?>
