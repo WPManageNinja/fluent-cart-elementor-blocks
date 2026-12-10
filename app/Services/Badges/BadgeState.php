@@ -2,6 +2,7 @@
 
 namespace FluentCartElementorBlocks\App\Services\Badges;
 
+use FluentCart\Api\ModuleSettings;
 use FluentCart\App\Helpers\Helper;
 use FluentCart\App\Models\Product;
 use FluentCart\App\Services\Renderer\ProductRenderer;
@@ -86,9 +87,9 @@ class BadgeState
             return false;
         }
 
-        // Core 2.3.4 and older has no stockAllowsSale().
+        // Core 2.3.4 and older has no stockAllowsSale(); use that core's own card rule.
         if (!method_exists($product, 'stockAllowsSale')) {
-            return $product->detail->stock_availability === Helper::OUT_OF_STOCK;
+            return ModuleSettings::isActive('stock_management') && !$product->isStock();
         }
 
         return !$product->stockAllowsSale();
@@ -106,7 +107,11 @@ class BadgeState
         $eligible = self::eligibleVariants($product);
         $storedId = $product->detail ? $product->detail->default_variation_id : null;
 
-        return ($storedId ? $eligible->firstWhere('id', $storedId) : null) ?: $eligible->first();
+        $stored = $storedId ? $eligible->firstWhere('id', $storedId) : null;
+
+        return $stored ?: $eligible->sortBy(function ($variant) {
+            return is_null($variant->serial_index) ? PHP_INT_MAX : (int) $variant->serial_index;
+        })->first();
     }
 
     /**
