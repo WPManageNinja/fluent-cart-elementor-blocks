@@ -75,6 +75,83 @@ if (pending && typeof pending.then === 'function') {
 register();
 jQuery(window).on('elementor/nested-element-type-loaded', register);
 
+/*
+ * In the editor each widget renders alone, so a widget in a Product Gallery can't see the gallery's product. Each
+ * product widget's render request carries the product its parents resolve to (fctParents: by parent, plus 'current'
+ * for the nearest), and a widget re-renders when that changes: a parent's product setting, a move, undo.
+ */
+const PARENTS = { [TYPE]: 'product_gallery' };
+const sentParents = {};
+
+function parentProducts(container) {
+    const chain = [];
+    for (let parent = container && container.parent; parent; parent = parent.parent) {
+        if (parent.model && PARENTS[parent.model.get('widgetType')]) {
+            chain.unshift(parent);
+        }
+    }
+    const ids = {};
+    let inherited = 0;
+    // From the outermost parent in: one on Current Product shows the product of the parent around it.
+    chain.forEach((parent) => {
+        const settings = parent.settings;
+        inherited = settings.get('source') === 'custom' ? parseInt(settings.get('product_id'), 10) || 0 : inherited;
+        ids[PARENTS[parent.model.get('widgetType')]] = inherited;
+        ids.current = inherited;
+    });
+
+    return ids;
+}
+
+function isProductWidget(data) {
+    return data && typeof data.widgetType === 'string' && data.widgetType.indexOf('fluentcart_') === 0;
+}
+
+function wrapRenderRequests() {
+    const ajax = window.elementorCommon && elementorCommon.ajax;
+    if (!ajax || ajax.fctParentsWrapped) {
+        return;
+    }
+    ajax.fctParentsWrapped = true;
+    const addRequest = ajax.addRequest;
+    ajax.addRequest = function (action, options, immediately) {
+        const data = action === 'render_widget' && options && options.data && options.data.data;
+        if (isProductWidget(data)) {
+            data.fctParents = parentProducts(elementor.getContainer(data.id));
+            sentParents[data.id] = JSON.stringify(data.fctParents);
+        }
+        return addRequest.call(this, action, options, immediately);
+    };
+}
+
+function productWidgets() {
+    const doc = elementor.$preview && elementor.$preview[0] && elementor.$preview[0].contentDocument;
+
+    return doc ? doc.querySelectorAll('[data-widget_type^="fluentcart_"][data-id]') : [];
+}
+
+// Widgets the editor opened with were rendered on the server with their parents' product: note it before a command.
+function noteParents() {
+    productWidgets().forEach((el) => {
+        const id = el.getAttribute('data-id');
+        if (sentParents[id] === undefined) {
+            sentParents[id] = JSON.stringify(parentProducts(elementor.getContainer(id)));
+        }
+    });
+}
+
+function refreshParents() {
+    productWidgets().forEach((el) => {
+        const id = el.getAttribute('data-id');
+        const container = elementor.getContainer(id);
+        const parents = JSON.stringify(parentProducts(container));
+        // A pasted widget is new here; its copied markup may be for other parents.
+        if (container && container.model.renderRemoteServer && sentParents[id] !== parents && (sentParents[id] !== undefined || parents !== '{}')) {
+            container.model.renderRemoteServer();
+        }
+    });
+}
+
 function refresh(component, command) {
     // Element commands and undo/redo.
     if (command.indexOf('document/') !== 0 || !$e.commands.isCurrentFirstTrace(command)) {
@@ -84,6 +161,7 @@ function refresh(component, command) {
     if (!doc) {
         return;
     }
+    refreshParents();
     doc.querySelectorAll('.elementor-widget-' + TYPE + '[data-id]').forEach((el) => {
         const container = elementor.getContainer(el.getAttribute('data-id'));
         const view = container && container.view;
@@ -99,6 +177,12 @@ function start() {
         return;
     }
     start.done = true;
+    wrapRenderRequests();
+    $e.commands.on('run:before', (component, command) => {
+        if (command.indexOf('document/') === 0 && $e.commands.isCurrentFirstTrace(command)) {
+            noteParents();
+        }
+    });
     $e.commands.on('run:after', refresh);
 }
 
