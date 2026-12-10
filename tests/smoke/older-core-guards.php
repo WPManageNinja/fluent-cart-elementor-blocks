@@ -55,7 +55,16 @@ if ($oldCore) {
     $test->check($start && (int) $start->id === 901, 'old core: the starting variant follows the variation order');
 }
 
+// No chosen variation: the preview cart holds the newest product's starting variant, and the checkout renders.
+$newest = Product::query()->where('post_status', 'publish')->orderBy('ID', 'desc')->first();
+$expected = $newest ? BadgeState::startingVariant($newest) : null;
+$cartOf = new ReflectionMethod(InlineCheckoutPreview::class, 'cart');
+$cartOf->setAccessible(true);
+$cart = $cartOf->invoke(null, []);
+$item = $cart ? ((array) $cart->cart_data)[0] ?? [] : [];
+$test->check($expected && (int) ($item['object_id'] ?? 0) === (int) $expected->id, 'the checkout preview uses the starting variant of the newest product');
+
 $html = InlineCheckoutPreview::render([]);
-$test->check(is_string($html) && $html !== '', 'the checkout preview renders with no chosen variation');
+$test->check(strpos($html, 'fluent_cart_order_btn') !== false, 'the checkout preview renders the checkout, not an empty cart');
 
 $test->finish();
