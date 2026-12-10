@@ -200,6 +200,6 @@ class ProductPackageDescriptionWidget extends Widget_Base
             return;
         }
 
-        echo '<div class="fluentcart-product-package-description">' . $content . '</div>';
+        echo '<div class="fluentcart-product-package-description" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
     }
 }

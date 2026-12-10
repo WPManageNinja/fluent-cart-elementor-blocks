@@ -136,6 +136,6 @@ class ProductPriceWidget extends Widget_Base
             return;
         }
 
-        echo '<div class="fluentcart-product-price">' . $content . '</div>';
+        echo '<div class="fluentcart-product-price" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
     }
 }

@@ -22,9 +22,16 @@
         return owner ? owner.getAttribute('data-product-id') : '';
     }
 
-    // Without a product id (older core) every element counts, as before.
+    // Every synced widget wrapper carries its product id, so no id means no match.
     function ofProduct(el, productId) {
-        return !productId || productOf(el) === String(productId);
+        return !!productId && productOf(el) === String(productId);
+    }
+
+    // Older core sends no productId; variation ids are unique store-wide.
+    function productOfVariation(variationId) {
+        var id = CSS.escape(String(variationId));
+        var el = document.querySelector('[data-fluent-cart-product-variant][data-cart-id="' + id + '"], .fluent-cart-product-variation-content[data-variation-id="' + id + '"]');
+        return el ? productOf(el) : '';
     }
 
     function shouldUpdate(el, productId) {
@@ -139,8 +146,9 @@
 
     window.addEventListener('fluentCartSingleProductVariationChanged', function (e) {
         var variationId = e.detail && e.detail.variationId;
-        var productId = e.detail && e.detail.productId;
         if (!variationId) return;
+        var productId = e.detail.productId || productOfVariation(variationId);
+        if (!productId) return;
 
         // Always sync variation-content visibility — this is the only operation
         // that needs just the variationId. Advanced variation products never render
