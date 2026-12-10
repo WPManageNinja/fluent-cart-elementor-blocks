@@ -145,7 +145,23 @@ $html = fceGalleryHtml([], [fceContainer([])]);
 $test->check(strpos($html, 'fct-gallery-elementor-children') !== false && strpos($html, 'thumb-pos-bottom') !== false, 'editor: an empty gallery shows today\'s gallery and the slot');
 $html = fceElementHtml(fceChild('fluentcart_gallery_content'));
 $test->check(strpos($html, 'fct-gallery-child-notice') !== false && strpos($html, 'fct-product-gallery-thumb') !== false, 'editor: Gallery Content rendered alone shows the notice and a preview (CSS shows one of them)');
+
+// The editor previews a gallery's widgets with the gallery's product: on load (get_raw_data) and when one re-renders
+// alone (the editor script sends fctParents).
+$otherLabel = 'aria-label="' . esc_attr($other->post_title . ' gallery') . '"';
+$gallery = \Elementor\Plugin::$instance->elements_manager->create_element_instance(['id' => 'fcgal3', 'elType' => 'widget', 'widgetType' => 'fluentcart_product_gallery', 'settings' => ['source' => 'custom', 'product_id' => $other->ID], 'elements' => [fceContainer([fceChild('fluentcart_gallery_content'), fceChild('fluentcart_product_title', [], 'fcgch2')])]]);
+$raw = $gallery->get_raw_data(true);
+$children = $raw['elements'][0]['elements'];
+$test->check(strpos($children[0]['htmlCache'], $otherLabel) !== false, 'editor load: Gallery Content previews the gallery\'s custom product');
+$test->check(strpos($children[1]['htmlCache'], esc_html($other->post_title)) !== false, 'editor load: Product Title in the gallery previews the gallery\'s custom product');
+$test->same((int) get_the_ID(), (int) $current->ID, 'editor load: the page\'s post is back after the gallery');
+$html = fceElementHtml(fceChild('fluentcart_gallery_content') + ['fctParents' => ['product_gallery' => $other->ID, 'current' => $other->ID]]);
+$test->check(strpos($html, $otherLabel) !== false, 'editor re-render: Gallery Content previews the product the editor sends for its gallery');
+$html = fceElementHtml(fceChild('fluentcart_product_title') + ['fctParents' => ['product_gallery' => $other->ID, 'current' => $other->ID]]);
+$test->check(strpos($html, esc_html($other->post_title)) !== false, 'editor re-render: Product Title previews the product the editor sends for its parent');
 $editor->set_edit_mode(false);
+$html = fceElementHtml(fceChild('fluentcart_product_title') + ['fctParents' => ['current' => $other->ID]]);
+$test->check(strpos($html, esc_html($current->post_title)) !== false && strpos($html, esc_html($other->post_title)) === false, 'storefront: a sent parent product is ignored');
 
 wp_reset_postdata();
 

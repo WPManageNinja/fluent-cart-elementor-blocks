@@ -13,7 +13,8 @@ trait GalleryChildTrait
 {
     /**
      * The gallery's product. Outside a gallery: null on the storefront. The editor renders a widget alone, so there
-     * it prints the notice and previews the page's product, and the editor CSS shows the one that fits where it sits.
+     * it prints the notice and previews the gallery's product (else the page's), and the editor CSS shows the one
+     * that fits where it sits.
      *
      * @return \FluentCart\App\Models\Product|null
      */
@@ -22,7 +23,7 @@ trait GalleryChildTrait
         $product = RenderHelper::parentProduct('product_gallery');
         if (!$product && \Elementor\Plugin::$instance->editor->is_edit_mode()) {
             $this->renderPlaceholder($notice, 'fct-gallery-child-notice');
-            $product = fluent_cart_get_current_product() ?: $this->getPreviewProduct();
+            $product = $this->editorParentProduct('product_gallery') ?: fluent_cart_get_current_product() ?: $this->getPreviewProduct();
         }
 
         if ($product) {
