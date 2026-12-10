@@ -75,6 +75,24 @@ $root = fceVsRoot($html);
 $test->check($root === '<div class="fct-product-variations-block" data-product-id="' . $product->ID . '">', 'in a Buy Section: core\'s root for the section\'s product, no style without settings');
 $test->check((bool) preg_match('#class="fct_buy_section".*fct-product-variations-block.*(data-fluent-cart-product-variant|fct-attribute-selector|fct-advanced)#s', $html), 'the picker prints inside the section root');
 
+// With the picker, an Add to Cart with no variant of its own is the section's button for its starting variant.
+$element = \Elementor\Plugin::$instance->elements_manager->create_element_instance([
+    'id' => 'fcvs3', 'elType' => 'widget', 'widgetType' => 'fluentcart_product_buy_section',
+    'settings' => ['source' => 'custom', 'product_id' => $product->ID],
+    'elements' => [['id' => 'fcvsc3', 'elType' => 'container', 'isLocked' => true, 'settings' => ['content_width' => 'full'], 'elements' => [
+        ['id' => 'fcvsw3', 'elType' => 'widget', 'widgetType' => 'fluentcart_variation_selector', 'settings' => [], 'elements' => []],
+        ['id' => 'fcvsb3', 'elType' => 'widget', 'widgetType' => 'fluent_cart_add_to_cart', 'settings' => ['variant_id' => '', 'text' => 'Add'], 'elements' => []],
+    ]]],
+]);
+ob_start();
+$element->print_element();
+$html = preg_replace('/-\d+(?=(-tab)?")/', '', (string) ob_get_clean());
+ob_start();
+(new ProductRenderer($product))->renderAddToCartButton(['add_to_cart_text' => 'Add']);
+$button = trim(preg_replace('/-\d+(?=(-tab)?")/', '', (string) ob_get_clean()));
+$test->check($button !== '' && strpos($html, $button) !== false, 'picker + Add to Cart without a variant: the section\'s button for its starting variant');
+$test->check((bool) preg_match('#class="fct_buy_section".*fct-product-variations-block.*data-fluent-cart-add-to-cart-button#s', $html), 'the picker and the button share the section root, so a pick changes the button');
+
 $before = did_action('fluent_cart/advanced_variation/enqueue_assets');
 $root = fceVsRoot(fceVsHtml($product, [
     'button_color'          => '#1f1d1a',
