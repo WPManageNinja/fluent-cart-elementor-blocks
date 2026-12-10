@@ -36,6 +36,8 @@
 
     function shouldUpdate(el, productId) {
         if (!el) return false;
+        // Core moves a pinned widget on a pick and leaves it on load; this event can't tell the two apart.
+        if (el.closest('[data-fct-pinned-variant]')) return false;
         if (el.closest(CORE_PRICING_SCOPE)) return false;
         if (el.closest(CORE_SUMMARY_SCOPE)) return false;
         if (el.closest(RELATED_LIST_SCOPE)) return false;
