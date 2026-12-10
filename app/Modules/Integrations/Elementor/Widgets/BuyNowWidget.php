@@ -13,9 +13,18 @@ use FluentCart\App\Models\ProductVariation;
 use FluentCart\App\Services\Renderer\ProductRenderer;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\BuySectionChildTrait;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 class BuyNowWidget extends Widget_Base
 {
+    use ProductWidgetTrait;
+    use BuySectionChildTrait;
+
+    // The pinned button, and the section's own button when the widget sits in a Buy Section.
+    const BUTTON = '{{WRAPPER}} .wp-block-button__link, {{WRAPPER}} .fluent-cart-direct-checkout-button';
+    const BUTTON_HOVER = '{{WRAPPER}} .wp-block-button__link:hover, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover';
+
     public function get_name()
     {
         return 'fluent_cart_buy_now';
@@ -89,6 +98,27 @@ class BuyNowWidget extends Widget_Base
             ]
         );
 
+        $this->add_control('section_note', [
+            'type'            => Controls_Manager::RAW_HTML,
+            'raw'             => esc_html__('In a Buy Section the button uses the variation picked in the section. The variation set here applies outside one.', 'fluent-cart-elementor-blocks'),
+            'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
+        ]);
+
+        // In a Buy Section the button fills its slot, as the section's own; the pinned button has no such class.
+        $this->add_control('section_fill', [
+            'type'      => Controls_Manager::HIDDEN,
+            'default'   => 'yes',
+            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button' => 'width: 100%;'],
+        ]);
+
+        // A background set here replaces the section button's gloss too, as core's .has-background.
+        $this->add_control('section_flat_background', [
+            'type'      => Controls_Manager::HIDDEN,
+            'default'   => 'yes',
+            'condition' => ['button_background_background' => 'classic', 'button_background_color!' => ''],
+            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover' => 'background-image: none;'],
+        ]);
+
         $this->end_controls_section();
 
         // Style Section
@@ -104,7 +134,7 @@ class BuyNowWidget extends Widget_Base
             Group_Control_Typography::get_type(),
             [
                 'name'     => 'button_typography',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -124,7 +154,7 @@ class BuyNowWidget extends Widget_Base
                 'label'     => esc_html__('Text Color', 'fluent-cart-elementor-blocks'),
                 'type'      => Controls_Manager::COLOR,
                 'selectors' => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'color: {{VALUE}};',
+                    self::BUTTON => 'color: {{VALUE}};',
                 ],
             ]
         );
@@ -134,7 +164,7 @@ class BuyNowWidget extends Widget_Base
             [
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -142,7 +172,7 @@ class BuyNowWidget extends Widget_Base
             Group_Control_Border::get_type(),
             [
                 'name'     => 'button_border',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -157,7 +187,7 @@ class BuyNowWidget extends Widget_Base
                 // button matches the Gutenberg Buy Now block out of the box.
                 // Setting a default here would override that pill. User-overridable.
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -166,7 +196,7 @@ class BuyNowWidget extends Widget_Base
             Group_Control_Box_Shadow::get_type(),
             [
                 'name'     => 'button_box_shadow',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -177,7 +207,7 @@ class BuyNowWidget extends Widget_Base
                 'type'       => Controls_Manager::DIMENSIONS,
                 'size_units' => ['px', 'em', '%'],
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -189,7 +219,7 @@ class BuyNowWidget extends Widget_Base
                 'type'       => Controls_Manager::DIMENSIONS,
                 'size_units' => ['px', 'em', '%'],
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -210,7 +240,7 @@ class BuyNowWidget extends Widget_Base
                 'label'     => esc_html__('Text Color', 'fluent-cart-elementor-blocks'),
                 'type'      => Controls_Manager::COLOR,
                 'selectors' => [
-                    '{{WRAPPER}} .wp-block-button__link:hover' => 'color: {{VALUE}};',
+                    self::BUTTON_HOVER => 'color: {{VALUE}};',
                 ],
             ]
         );
@@ -220,7 +250,7 @@ class BuyNowWidget extends Widget_Base
             [
                 'name'     => 'button_hover_background',
                 'types'    => ['classic', 'gradient'],
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -228,7 +258,7 @@ class BuyNowWidget extends Widget_Base
             Group_Control_Border::get_type(),
             [
                 'name'     => 'button_hover_border',
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -236,7 +266,7 @@ class BuyNowWidget extends Widget_Base
             Group_Control_Box_Shadow::get_type(),
             [
                 'name'     => 'button_hover_box_shadow',
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -251,6 +281,19 @@ class BuyNowWidget extends Widget_Base
 
         $settings = $this->get_settings_for_display();
         $variantId = $settings['variant_id'];
+
+        // In a Buy Section: the section's own button, so it follows the section's variation picker.
+        $section = $this->enclosingBuySectionProduct();
+        if ($section) {
+            AssetLoader::loadAddToCartCss();
+            echo '<div class="fluent-cart-elementor-buy-now" data-product-id="' . esc_attr($section->ID) . '">';
+            (new ProductRenderer($section))->renderBuyNowButton([
+                'buy_now_text'          => $settings['text'] !== '' ? $settings['text'] : __('Buy Now', 'fluent-cart-elementor-blocks'),
+                'enable_modal_checkout' => $settings['enable_modal_checkout'] === 'yes',
+            ]);
+            echo '</div>';
+            return;
+        }
 
         // No variant selected (or it no longer exists / its product is gone).
         // Like core's Gutenberg Buy Now block — which always renders the button
