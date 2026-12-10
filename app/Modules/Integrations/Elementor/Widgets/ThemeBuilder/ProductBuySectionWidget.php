@@ -8,6 +8,9 @@ use Elementor\Group_Control_Typography;
 use Elementor\Group_Control_Border;
 use Elementor\Group_Control_Box_Shadow;
 use Elementor\Group_Control_Background;
+use FluentCart\App\Modules\Templating\AssetLoader;
+use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCart\App\Services\Renderer\RenderHelper;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductBuySectionTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
@@ -272,7 +275,56 @@ class ProductBuySectionWidget extends Widget_Base
 
     protected function render()
     {
-        $this->renderDefaultBuySection();
+        // A layout saved by the nested Buy Section (Flexbox Container off, or an older core) keeps showing.
+        $layout = (array) $this->get_data('elements');
+        if (!array_filter(array_column($layout, 'elements'))) {
+            $this->renderDefaultBuySection();
+            return;
+        }
+
+        $product = $this->getProduct($this->get_settings_for_display());
+        if (!$product) {
+            $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
+            return;
+        }
+
+        AssetLoader::loadSingleProductAssets();
+        do_action('fluent_cart/advanced_variation/enqueue_assets');
+
+        $renderer = new ProductRenderer($product);
+        if (method_exists($renderer, 'canRenderBuySection') && !$renderer->canRenderBuySection()) {
+            return;
+        }
+
+        $print = function () use ($layout) {
+            $this->printSavedElements($layout);
+        };
+
+        echo '<div class="fluentcart-product-buy-section">';
+        $renderer->renderBuySectionWrapperStart();
+        // Older core has no parent product: the widgets inside use their own product setting.
+        if (method_exists(RenderHelper::class, 'renderWithProduct')) {
+            RenderHelper::renderWithProduct($product, $print, 'buy_section');
+        } else {
+            $print();
+        }
+        $renderer->renderBuySectionWrapperEnd();
+        echo '</div>';
+    }
+
+    private function printSavedElements(array $elements)
+    {
+        foreach ($elements as $data) {
+            $element = \Elementor\Plugin::$instance->elements_manager->create_element_instance((array) $data);
+            if ($element) {
+                $element->print_element();
+            } elseif (!empty($data['elements'])) {
+                // No container type with Flexbox Container off: keep its widgets, in order.
+                echo '<div class="e-con">';
+                $this->printSavedElements($data['elements']);
+                echo '</div>';
+            }
+        }
     }
 
     // A nested Buy Section's saved layout keeps its own type. With Flexbox Container off there is none, and the editor
