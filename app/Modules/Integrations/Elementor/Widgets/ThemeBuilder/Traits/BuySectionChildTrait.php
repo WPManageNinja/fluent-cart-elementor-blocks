@@ -4,6 +4,7 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\T
 
 use Elementor\Controls_Manager;
 use FluentCart\App\Services\Renderer\RenderHelper;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -42,6 +43,11 @@ trait BuySectionChildTrait
      */
     protected function enclosingBuySectionProduct()
     {
+        // A core without parent products has no nested Buy Section either.
+        if (!ElementorIntegration::canNestBuySection()) {
+            return null;
+        }
+
         $product = RenderHelper::parentProduct('buy_section');
         if (!$product) {
             $parents = $this->get_data('fctParents');
