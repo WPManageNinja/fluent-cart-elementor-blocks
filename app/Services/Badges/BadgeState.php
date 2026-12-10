@@ -2,6 +2,7 @@
 
 namespace FluentCartElementorBlocks\App\Services\Badges;
 
+use FluentCart\Api\ModuleSettings;
 use FluentCart\App\Helpers\Helper;
 use FluentCart\App\Models\Product;
 use FluentCart\App\Services\Renderer\ProductRenderer;
@@ -59,7 +60,7 @@ class BadgeState
             return $state;
         }
 
-        $variant = ProductRenderer::startingVariant($product);
+        $variant = self::startingVariant($product);
 
         if ($variant) {
             $discount = self::discountPercent($variant);
@@ -86,7 +87,31 @@ class BadgeState
             return false;
         }
 
+        // Core 2.3.4 and older has no stockAllowsSale(); use that core's own card rule.
+        if (!method_exists($product, 'stockAllowsSale')) {
+            return ModuleSettings::isActive('stock_management') && !$product->isStock();
+        }
+
         return !$product->stockAllowsSale();
+    }
+
+    /**
+     * Core's starting variant; on core 2.3.4 and older, the stored default else the first eligible variant.
+     */
+    public static function startingVariant(Product $product)
+    {
+        if (method_exists(ProductRenderer::class, 'startingVariant')) {
+            return ProductRenderer::startingVariant($product);
+        }
+
+        $eligible = self::eligibleVariants($product);
+        $storedId = $product->detail ? $product->detail->default_variation_id : null;
+
+        $stored = $storedId ? $eligible->firstWhere('id', $storedId) : null;
+
+        return $stored ?: $eligible->sortBy(function ($variant) {
+            return is_null($variant->serial_index) ? PHP_INT_MAX : (int) $variant->serial_index;
+        })->first();
     }
 
     /**
