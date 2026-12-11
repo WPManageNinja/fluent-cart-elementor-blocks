@@ -111,12 +111,12 @@ class BuyNowWidget extends Widget_Base
             'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button' => 'width: 100%;'],
         ]);
 
-        // A background set here replaces the gloss on the section's and the standalone button, as core's .has-background.
+        // A background set here replaces the section button's gloss too, as core's .has-background.
         $this->add_control('section_flat_background', [
             'type'      => Controls_Manager::HIDDEN,
             'default'   => 'yes',
             'condition' => ['button_background_background' => 'classic', 'button_background_color!' => ''],
-            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover, {{WRAPPER}} .wp-element-button, {{WRAPPER}} .wp-element-button:hover' => 'background-image: none;'],
+            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover' => 'background-image: none;'],
         ]);
 
         $this->end_controls_section();
