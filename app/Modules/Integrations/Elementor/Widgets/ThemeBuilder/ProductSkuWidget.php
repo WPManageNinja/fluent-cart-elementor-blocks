@@ -7,6 +7,7 @@ use Elementor\Controls_Manager;
 use Elementor\Group_Control_Typography;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\BuySectionChildTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 if (!defined('ABSPATH')) {
@@ -16,6 +17,7 @@ if (!defined('ABSPATH')) {
 class ProductSkuWidget extends Widget_Base
 {
     use ProductWidgetTrait;
+    use BuySectionChildTrait;
 
     public function get_name()
     {
@@ -96,6 +98,7 @@ class ProductSkuWidget extends Widget_Base
         );
 
         $this->registerProductSourceControls();
+        $this->registerPinnedVariantControls();
 
         $this->add_control(
             'show_label',
@@ -141,7 +144,9 @@ class ProductSkuWidget extends Widget_Base
     protected function render()
     {
         $settings = $this->get_settings_for_display();
-        $product = $this->getProduct($settings);
+        // In a Buy Section, at any depth, the section's product: its picker switches the SKU.
+        $section = $this->enclosingBuySectionProduct();
+        $product = $section ?: $this->getProduct($settings);
 
         if (!$product) {
             $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
@@ -156,16 +161,21 @@ class ProductSkuWidget extends Widget_Base
 
         $label = sanitize_text_field($settings['custom_label'] ?? '');
 
+        $variant = $section ? null : $this->pinnedVariant($product, $settings);
+
         $renderer = new ProductRenderer($product);
 
         ob_start();
-        $renderer->renderSku('', $showLabel === 'yes', $label);
+        // A pinned SKU keeps its shell when empty, so a pick can fill it.
+        $renderer->renderSku('', $showLabel === 'yes', $label, $variant, (bool) $variant);
         $content = ob_get_clean();
 
         if ($content === '') {
             return;
         }
 
-        echo '<div class="fluentcart-product-sku" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
+        // The pinned mark keeps page load from switching it; a shopper's pick still does.
+        $pinned = $variant ? ' data-fct-pinned-variant="' . esc_attr($variant->id) . '"' : '';
+        echo '<div class="fluentcart-product-sku" data-product-id="' . esc_attr($product->ID) . '"' . $pinned . '>' . $content . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above; core's markup
     }
 }

@@ -64,6 +64,47 @@ trait BuySectionChildTrait
         return $product;
     }
 
+    // As core's standalone SKU, Stock and Package blocks: a variant of the picked product to start on.
+    protected function registerPinnedVariantControls()
+    {
+        $this->add_control('variant_id', [
+            'label'       => esc_html__('Variation', 'fluent-cart-elementor-blocks'),
+            'type'        => 'fluent_product_variation_select',
+            'label_block' => true,
+            'default'     => '',
+            'product_control' => 'product_id',
+            'placeholder' => esc_html__('Search for a variation...', 'fluent-cart-elementor-blocks'),
+            'description' => esc_html__('A variation of the selected product, shown on load. A shopper\'s pick still changes it.', 'fluent-cart-elementor-blocks'),
+            'condition'   => ['source' => 'custom'],
+        ]);
+
+        if (ElementorIntegration::canNestBuySection()) {
+            $this->add_control('section_note', [
+                'type'            => Controls_Manager::RAW_HTML,
+                'raw'             => esc_html__('In a Buy Section it shows the section\'s product and follows its variation picker.', 'fluent-cart-elementor-blocks'),
+                'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
+            ]);
+        }
+    }
+
+    /**
+     * The pinned variant, when it belongs to the product.
+     *
+     * @return \FluentCart\App\Models\ProductVariation|null
+     */
+    protected function pinnedVariant($product, array $settings)
+    {
+        $variantId = ($settings['source'] ?? '') === 'custom' ? absint($settings['variant_id'] ?? 0) : 0;
+        $variant = $variantId ? $product->variants->firstWhere('id', $variantId) : null;
+
+        // The storefront shows the starting variation; the editor says why the saved one is not used.
+        if ($variantId && !$variant) {
+            $this->renderPlaceholder(__('The selected variation is not a variation of this product. Pick one again.', 'fluent-cart-elementor-blocks'));
+        }
+
+        return $variant;
+    }
+
     /**
      * Core's part colours and sizes ({part}_color, {part}_font_size). No CSS selectors: core's stylesheet matches
      * the variables in the root's style attribute, so render() prints them there.
