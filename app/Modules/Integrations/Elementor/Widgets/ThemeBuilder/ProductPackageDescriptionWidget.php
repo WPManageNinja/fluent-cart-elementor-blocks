@@ -6,7 +6,8 @@ use Elementor\Widget_Base;
 use Elementor\Controls_Manager;
 use Elementor\Group_Control_Typography;
 use FluentCart\App\Modules\Templating\AssetLoader;
-use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCart\App\Services\Renderer\PackageDescriptionRenderer;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\BuySectionChildTrait;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 if (!defined('ABSPATH')) {
@@ -16,6 +17,7 @@ if (!defined('ABSPATH')) {
 class ProductPackageDescriptionWidget extends Widget_Base
 {
     use ProductWidgetTrait;
+    use BuySectionChildTrait;
 
     public function get_name()
     {
@@ -107,6 +109,7 @@ class ProductPackageDescriptionWidget extends Widget_Base
         );
 
         $this->registerProductSourceControls();
+        $this->registerPinnedVariantControls();
 
         $this->add_control(
             'show_name',
@@ -176,7 +179,9 @@ class ProductPackageDescriptionWidget extends Widget_Base
     protected function render()
     {
         $settings = $this->get_settings_for_display();
-        $product = $this->getProduct($settings);
+        // In a Buy Section, at any depth, the section's product: its picker switches the package.
+        $section = $this->enclosingBuySectionProduct();
+        $product = $section ?: $this->getProduct($settings);
 
         if (!$product) {
             $this->renderPlaceholder(__('Please select a product or use this widget inside a product template.', 'fluent-cart-elementor-blocks'));
@@ -190,16 +195,19 @@ class ProductPackageDescriptionWidget extends Widget_Base
         $showProductWeight = ($settings['show_product_weight'] ?? 'yes') === 'yes';
         $showTotalWeight   = ($settings['show_total_weight'] ?? 'yes') === 'yes';
 
-        $renderer = new ProductRenderer($product);
+        $variant = $section ? null : $this->pinnedVariant($product, $settings);
 
         ob_start();
-        $renderer->renderPackageDescription('', $showName, $showDimensions, $showProductWeight, $showTotalWeight);
+        // Every variant's package; the pinned one shows first, else the product's starting variant.
+        (new PackageDescriptionRenderer($product))->renderPackageDescription('', $showName, $showDimensions, $showProductWeight, $showTotalWeight, null, $variant);
         $content = ob_get_clean();
 
         if ($content === '') {
             return;
         }
 
-        echo '<div class="fluentcart-product-package-description" data-product-id="' . esc_attr($product->ID) . '">' . $content . '</div>';
+        // The pinned mark keeps page load from switching it; a shopper's pick still does.
+        $pinned = $variant ? ' data-fct-pinned-variant="' . esc_attr($variant->id) . '"' : '';
+        echo '<div class="fluentcart-product-package-description" data-product-id="' . esc_attr($product->ID) . '"' . $pinned . '>' . $content . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above; core's markup
     }
 }
