@@ -165,6 +165,12 @@ class BuyNowWidget extends Widget_Base
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
                 'selector' => self::BUTTON,
+                // Re-render on change, so the editor gets .has-background like the live page.
+                'fields_options' => [
+                    'background' => ['render_type' => 'template'],
+                    'color'      => ['render_type' => 'template'],
+                    'image'      => ['render_type' => 'template'],
+                ],
             ]
         );
 
@@ -307,7 +313,7 @@ class BuyNowWidget extends Widget_Base
         if (!$product) {
             if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
                 $this->loadButtonCss();
-                $this->renderFallbackButton($settings['text']);
+                $this->renderFallbackButton($settings['text'], $this->backgroundClass($settings));
             }
             return;
         }
@@ -320,6 +326,7 @@ class BuyNowWidget extends Widget_Base
             'text'                  => $settings['text'],
             'enable_modal_checkout' => $settings['enable_modal_checkout'] === 'yes',
             'is_shortcode'          => true, 
+            'extra_class'           => $this->backgroundClass($settings),
         ];
 
         ?>
@@ -346,14 +353,15 @@ class BuyNowWidget extends Widget_Base
      * variant is chosen.
      *
      * @param string $text
+     * @param string $extraClass
      * @return void
      */
-    private function renderFallbackButton($text)
+    private function renderFallbackButton($text, $extraClass = '')
     {
         $text = ($text !== null && $text !== '') ? $text : __('Buy Now', 'fluent-cart-elementor-blocks');
 
         echo '<div class="fluent-cart-elementor-buy-now">';
-        echo '<a class="wp-block-button__link wp-element-button" role="button">' . esc_html($text) . '</a>';
+        echo '<a class="wp-block-button__link wp-element-button' . ($extraClass ? ' ' . esc_attr($extraClass) : '') . '" role="button">' . esc_html($text) . '</a>';
         echo '</div>';
     }
 }

@@ -35,6 +35,15 @@ trait BuySectionChildTrait
         return $product;
     }
 
+    // Elementor sets the background in its own CSS; core needs .has-background to keep the store colours off it.
+    protected function backgroundClass(array $settings)
+    {
+        $type = isset($settings['button_background_background']) ? $settings['button_background_background'] : '';
+        $hasColor = !empty($settings['button_background_color']) || !empty($settings['__globals__']['button_background_color']) || !empty($settings['button_background_image']['url']);
+
+        return ($type === 'gradient' || ($type === 'classic' && $hasColor)) ? 'has-background' : '';
+    }
+
     /**
      * For widgets that also work alone (Add to Cart, Buy Now): the section's product inside a Buy Section, else
      * null. In the editor, rendered alone, the editor script says whether it sits in one.

@@ -148,6 +148,12 @@ class AddToCartWidget extends Widget_Base
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
                 'selector' => self::BUTTON,
+                // Re-render on change, so the editor gets .has-background like the live page.
+                'fields_options' => [
+                    'background' => ['render_type' => 'template'],
+                    'color'      => ['render_type' => 'template'],
+                    'image'      => ['render_type' => 'template'],
+                ],
             ]
         );
 
@@ -289,7 +295,7 @@ class AddToCartWidget extends Widget_Base
         if (!$product) {
             if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
                 AssetLoader::loadAddToCartCss();
-                $this->renderFallbackButton($settings['text']);
+                $this->renderFallbackButton($settings['text'], $this->backgroundClass($settings));
             }
             return;
         }
@@ -303,6 +309,7 @@ class AddToCartWidget extends Widget_Base
             'variant_ids'  => [$variantId],
             'text'         => $settings['text'],
             'is_shortcode' => true, // Use shortcode mode to avoid Gutenberg wrapper conflict, but we style manually
+            'extra_class'  => $this->backgroundClass($settings),
         ];
 
         // The ProductRenderer renders the button. 
@@ -326,14 +333,15 @@ class AddToCartWidget extends Widget_Base
      * until a variant is chosen.
      *
      * @param string $text
+     * @param string $extraClass
      * @return void
      */
-    private function renderFallbackButton($text)
+    private function renderFallbackButton($text, $extraClass = '')
     {
         $text = ($text !== null && $text !== '') ? $text : __('Add To Cart', 'fluent-cart-elementor-blocks');
 
         echo '<div class="fluent-cart-elementor-add-to-cart">';
-        echo '<button type="button" class="wp-block-button__link wp-element-button"><span class="text">' . esc_html($text) . '</span></button>';
+        echo '<button type="button" class="wp-block-button__link wp-element-button' . ($extraClass ? ' ' . esc_attr($extraClass) : '') . '"><span class="text">' . esc_html($text) . '</span></button>';
         echo '</div>';
     }
 }
