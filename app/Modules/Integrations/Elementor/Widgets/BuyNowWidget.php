@@ -165,6 +165,12 @@ class BuyNowWidget extends Widget_Base
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
                 'selector' => self::BUTTON,
+                // Re-render on change, so the editor gets .fct-has-background like the live page.
+                'fields_options' => [
+                    'background' => ['render_type' => 'template'],
+                    'color'      => ['render_type' => 'template'],
+                    'image'      => ['render_type' => 'template'],
+                ],
             ]
         );
 
@@ -285,7 +291,7 @@ class BuyNowWidget extends Widget_Base
         // In a Buy Section: the section's own button, so it follows the section's variation picker.
         $section = $this->enclosingBuySectionProduct();
         if ($section) {
-            AssetLoader::loadAddToCartCss();
+            $this->loadButtonCss();
             echo '<div class="fluent-cart-elementor-buy-now" data-product-id="' . esc_attr($section->ID) . '">';
             (new ProductRenderer($section))->renderBuyNowButton([
                 'buy_now_text'          => $settings['text'] !== '' ? $settings['text'] : __('Buy Now', 'fluent-cart-elementor-blocks'),
@@ -306,20 +312,21 @@ class BuyNowWidget extends Widget_Base
 
         if (!$product) {
             if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
-                AssetLoader::loadAddToCartCss();
-                $this->renderFallbackButton($settings['text']);
+                $this->loadButtonCss();
+                $this->renderFallbackButton($settings['text'], $this->backgroundClass($settings));
             }
             return;
         }
 
         // Load assets
-        AssetLoader::loadAddToCartCss();
+        $this->loadButtonCss();
 
         $attributes = [
             'variant_ids'           => [$variantId],
             'text'                  => $settings['text'],
             'enable_modal_checkout' => $settings['enable_modal_checkout'] === 'yes',
             'is_shortcode'          => true, 
+            'extra_class'           => $this->backgroundClass($settings),
         ];
 
         ?>
@@ -331,6 +338,13 @@ class BuyNowWidget extends Widget_Base
         <?php
     }
 
+    private function loadButtonCss()
+    {
+        AssetLoader::loadAddToCartCss();
+        // Core has no loader for the Buy Now stylesheet; same handle and file as its shortcode, so no double load.
+        \FluentCart\App\Vite::enqueueStyle('fluentcart-direct-checkout-btn-css', 'public/buttons/direct-checkout/style/style.scss');
+    }
+
     /**
      * Editor-only fallback button, shown when no valid variant is selected yet.
      * Mirrors core's Gutenberg Buy Now block, where the button always renders and
@@ -339,14 +353,15 @@ class BuyNowWidget extends Widget_Base
      * variant is chosen.
      *
      * @param string $text
+     * @param string $extraClass
      * @return void
      */
-    private function renderFallbackButton($text)
+    private function renderFallbackButton($text, $extraClass = '')
     {
         $text = ($text !== null && $text !== '') ? $text : __('Buy Now', 'fluent-cart-elementor-blocks');
 
         echo '<div class="fluent-cart-elementor-buy-now">';
-        echo '<a class="wp-block-button__link wp-element-button" role="button">' . esc_html($text) . '</a>';
+        echo '<a class="wp-block-button__link wp-element-button' . ($extraClass ? ' ' . esc_attr($extraClass) : '') . '" role="button">' . esc_html($text) . '</a>';
         echo '</div>';
     }
 }
