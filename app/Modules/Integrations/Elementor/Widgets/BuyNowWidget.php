@@ -111,12 +111,12 @@ class BuyNowWidget extends Widget_Base
             'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button' => 'width: 100%;'],
         ]);
 
-        // A background set here replaces the section button's gloss too, as core's .has-background.
+        // A background set here replaces the gloss on the section's and the standalone button, as core's .has-background.
         $this->add_control('section_flat_background', [
             'type'      => Controls_Manager::HIDDEN,
             'default'   => 'yes',
             'condition' => ['button_background_background' => 'classic', 'button_background_color!' => ''],
-            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover' => 'background-image: none;'],
+            'selectors' => ['{{WRAPPER}} .fluent-cart-direct-checkout-button, {{WRAPPER}} .fluent-cart-direct-checkout-button:hover, {{WRAPPER}} .wp-element-button, {{WRAPPER}} .wp-element-button:hover' => 'background-image: none;'],
         ]);
 
         $this->end_controls_section();
@@ -285,7 +285,7 @@ class BuyNowWidget extends Widget_Base
         // In a Buy Section: the section's own button, so it follows the section's variation picker.
         $section = $this->enclosingBuySectionProduct();
         if ($section) {
-            AssetLoader::loadAddToCartCss();
+            $this->loadButtonCss();
             echo '<div class="fluent-cart-elementor-buy-now" data-product-id="' . esc_attr($section->ID) . '">';
             (new ProductRenderer($section))->renderBuyNowButton([
                 'buy_now_text'          => $settings['text'] !== '' ? $settings['text'] : __('Buy Now', 'fluent-cart-elementor-blocks'),
@@ -306,14 +306,14 @@ class BuyNowWidget extends Widget_Base
 
         if (!$product) {
             if (\Elementor\Plugin::$instance->editor->is_edit_mode()) {
-                AssetLoader::loadAddToCartCss();
+                $this->loadButtonCss();
                 $this->renderFallbackButton($settings['text']);
             }
             return;
         }
 
         // Load assets
-        AssetLoader::loadAddToCartCss();
+        $this->loadButtonCss();
 
         $attributes = [
             'variant_ids'           => [$variantId],
@@ -329,6 +329,13 @@ class BuyNowWidget extends Widget_Base
             ?>
         </div>
         <?php
+    }
+
+    private function loadButtonCss()
+    {
+        AssetLoader::loadAddToCartCss();
+        // Core has no loader for the Buy Now stylesheet; same handle and file as its shortcode, so no double load.
+        \FluentCart\App\Vite::enqueueStyle('fluentcart-direct-checkout-btn-css', 'public/buttons/direct-checkout/style/style.scss');
     }
 
     /**
