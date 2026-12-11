@@ -13,9 +13,18 @@ use FluentCart\App\Models\ProductVariation;
 use FluentCart\App\Services\Renderer\ProductRenderer;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\BuySectionChildTrait;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\Traits\ProductWidgetTrait;
 
 class AddToCartWidget extends Widget_Base
 {
+    use ProductWidgetTrait;
+    use BuySectionChildTrait;
+
+    // The pinned button, and the section's own button when the widget sits in a Buy Section.
+    const BUTTON = '{{WRAPPER}} .wp-block-button__link, {{WRAPPER}} .fluent-cart-add-to-cart-button';
+    const BUTTON_HOVER = '{{WRAPPER}} .wp-block-button__link:hover, {{WRAPPER}} .fluent-cart-add-to-cart-button:hover';
+
     public function get_name()
     {
         return 'fluent_cart_add_to_cart';
@@ -80,6 +89,19 @@ class AddToCartWidget extends Widget_Base
             ]
         );
 
+        $this->add_control('section_note', [
+            'type'            => Controls_Manager::RAW_HTML,
+            'raw'             => esc_html__('In a Buy Section the button uses the variation picked in the section. The variation set here applies outside one.', 'fluent-cart-elementor-blocks'),
+            'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
+        ]);
+
+        // In a Buy Section the button fills its slot, as the section's own; the pinned button has no such class.
+        $this->add_control('section_fill', [
+            'type'      => Controls_Manager::HIDDEN,
+            'default'   => 'yes',
+            'selectors' => ['{{WRAPPER}} .fluent-cart-add-to-cart-button' => 'width: 100%;'],
+        ]);
+
         $this->end_controls_section();
 
         // Style Section
@@ -95,7 +117,7 @@ class AddToCartWidget extends Widget_Base
             Group_Control_Typography::get_type(),
             [
                 'name'     => 'button_typography',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -115,7 +137,7 @@ class AddToCartWidget extends Widget_Base
                 'label'     => esc_html__('Text Color', 'fluent-cart-elementor-blocks'),
                 'type'      => Controls_Manager::COLOR,
                 'selectors' => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'color: {{VALUE}};',
+                    self::BUTTON => 'color: {{VALUE}};',
                 ],
             ]
         );
@@ -125,7 +147,7 @@ class AddToCartWidget extends Widget_Base
             [
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -133,7 +155,7 @@ class AddToCartWidget extends Widget_Base
             Group_Control_Border::get_type(),
             [
                 'name'     => 'button_border',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -148,7 +170,7 @@ class AddToCartWidget extends Widget_Base
                 // button matches the Gutenberg Add to Cart block out of the box.
                 // Setting a default here would override that pill. User-overridable.
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -157,7 +179,7 @@ class AddToCartWidget extends Widget_Base
             Group_Control_Box_Shadow::get_type(),
             [
                 'name'     => 'button_box_shadow',
-                'selector' => '{{WRAPPER}} .wp-block-button__link',
+                'selector' => self::BUTTON,
             ]
         );
 
@@ -168,7 +190,7 @@ class AddToCartWidget extends Widget_Base
                 'type'       => Controls_Manager::DIMENSIONS,
                 'size_units' => ['px', 'em', '%'],
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -180,7 +202,7 @@ class AddToCartWidget extends Widget_Base
                 'type'       => Controls_Manager::DIMENSIONS,
                 'size_units' => ['px', 'em', '%'],
                 'selectors'  => [
-                    '{{WRAPPER}} .wp-block-button__link' => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+                    self::BUTTON => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
                 ],
             ]
         );
@@ -201,7 +223,7 @@ class AddToCartWidget extends Widget_Base
                 'label'     => esc_html__('Text Color', 'fluent-cart-elementor-blocks'),
                 'type'      => Controls_Manager::COLOR,
                 'selectors' => [
-                    '{{WRAPPER}} .wp-block-button__link:hover' => 'color: {{VALUE}};',
+                    self::BUTTON_HOVER => 'color: {{VALUE}};',
                 ],
             ]
         );
@@ -211,7 +233,7 @@ class AddToCartWidget extends Widget_Base
             [
                 'name'     => 'button_hover_background',
                 'types'    => ['classic', 'gradient'],
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -219,7 +241,7 @@ class AddToCartWidget extends Widget_Base
             Group_Control_Border::get_type(),
             [
                 'name'     => 'button_hover_border',
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -227,7 +249,7 @@ class AddToCartWidget extends Widget_Base
             Group_Control_Box_Shadow::get_type(),
             [
                 'name'     => 'button_hover_box_shadow',
-                'selector' => '{{WRAPPER}} .wp-block-button__link:hover',
+                'selector' => self::BUTTON_HOVER,
             ]
         );
 
@@ -242,6 +264,18 @@ class AddToCartWidget extends Widget_Base
 
         $settings = $this->get_settings_for_display();
         $variantId = $settings['variant_id'];
+
+        // In a Buy Section: the section's own button, so it follows the section's variation picker.
+        $section = $this->enclosingBuySectionProduct();
+        if ($section) {
+            AssetLoader::loadAddToCartCss();
+            echo '<div class="fluent-cart-elementor-add-to-cart" data-product-id="' . esc_attr($section->ID) . '">';
+            (new ProductRenderer($section))->renderAddToCartButton([
+                'add_to_cart_text' => $settings['text'] !== '' ? $settings['text'] : __('Add To Cart', 'fluent-cart-elementor-blocks'),
+            ]);
+            echo '</div>';
+            return;
+        }
 
         // No variant selected (or it no longer exists / its product is gone).
         // Like core's Gutenberg Add to Cart block — which always renders the

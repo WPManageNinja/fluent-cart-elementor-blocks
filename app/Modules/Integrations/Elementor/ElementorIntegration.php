@@ -42,6 +42,7 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBu
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductStockWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductExcerptWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductBuySectionWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductBuySectionNestedWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductContentWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductInfoWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductSkuWidget;
@@ -181,7 +182,11 @@ class ElementorIntegration
         $widgets_manager->register(new ProductSkuWidget());
         $widgets_manager->register(new ProductPackageDescriptionWidget());
         $widgets_manager->register(new ProductExcerptWidget());
-        $widgets_manager->register(new ProductBuySectionWidget());
+        if (static::canNestBuySection()) {
+            $widgets_manager->register(new ProductBuySectionNestedWidget());
+        } else {
+            $widgets_manager->register(new ProductBuySectionWidget());
+        }
         $widgets_manager->register(new ProductContentWidget());
         $widgets_manager->register(new ProductInfoWidget());
         $widgets_manager->register(new RelatedProductsWidget());
@@ -651,11 +656,19 @@ class ElementorIntegration
             && \Elementor\Plugin::$instance->experiments->is_feature_active('nested-elements');
     }
 
+    // Buy Section takes widgets, as core's block: the same needs as the gallery's, and core's section wrapper.
+    public static function canNestBuySection(): bool
+    {
+        return static::canNestGallery()
+            && method_exists('\FluentCart\App\Services\Renderer\ProductRenderer', 'renderBuySectionWrapperStart');
+    }
+
     // In the editor a gallery part renders alone, with a notice and a preview: the notice shows outside a gallery,
     // the preview inside one. The gallery's slot for its container takes no room in its layout.
     const GALLERY_EDITOR_CSS = '.elementor-widget-fluentcart_product_gallery .fct-gallery-child-notice { display: none; }'
         . ' .fct-gallery-child-notice ~ :not(.elementor-widget-fluentcart_product_gallery *) { display: none; }'
-        . ' [data-fct-product-gallery] > .fct-gallery-elementor-children { display: contents; }';
+        . ' [data-fct-product-gallery] > .fct-gallery-elementor-children { display: contents; }'
+        . ' [data-fluent-cart-product-pricing-section] > .fct-buy-section-elementor-children { display: contents; }';
 
     public function enqueuePreviewStyles()
     {

@@ -1,10 +1,10 @@
 /**
- * Product Gallery in the Elementor editor: a nested widget whose markup comes from the server, as the storefront's,
- * with its one container placed inside. Re-rendered when its container gains its first widget or loses its last,
- * since that switches it between its own layout and the widgets' layout.
+ * Product Gallery and Buy Section in the Elementor editor: nested widgets whose markup comes from the server, as the
+ * storefront's, with their one container placed inside. Re-rendered when the container gains its first widget or
+ * loses its last, since that switches between the widget's own layout and the widgets' layout.
  */
-const TYPE = 'fluentcart_product_gallery';
-let registered = false;
+const TYPES = { fluentcart_product_gallery: 'product_gallery', fluentcart_product_buy_section: 'buy_section' };
+const registered = {};
 
 function filled(model) {
     return model.get('elements').some((container) => container.get('elements').length > 0);
@@ -13,29 +13,36 @@ function filled(model) {
 function register() {
     const Base = elementor.modules.elements.types.NestedElementBase;
     const nested = $e.components.get('nested-elements');
-    const config = elementor.widgetsCache && elementor.widgetsCache[TYPE];
-    // Elementor sets the base class before the nested view, so wait for both. A flat gallery (no containers) has no nesting.
-    if (registered || typeof Base !== 'function' || !nested || !nested.exports || !nested.exports.NestedView || !config || !config.support_nesting) {
+    // Elementor sets the base class before the nested view, so wait for both.
+    if (typeof Base !== 'function' || !nested || !nested.exports || !nested.exports.NestedView) {
         return;
     }
-    registered = true;
+    Object.keys(TYPES).forEach((type) => {
+        const config = elementor.widgetsCache && elementor.widgetsCache[type];
+        // A flat widget (no containers) has no nesting.
+        if (!registered[type] && config && config.support_nesting) {
+            registered[type] = true;
+            elementor.elementsManager.registerElementType(nestedType(type, Base, nested.exports.NestedView));
+        }
+    });
+}
 
-    const NestedView = nested.exports.NestedView;
+function nestedType(type, Base, NestedView) {
     const NestedModel = Base.prototype.getModel();
 
-    class GalleryModel extends NestedModel {
+    class Model extends NestedModel {
         initialize(options) {
-            // A gallery saved before it took widgets has no container: give it its empty one, which prints nothing.
+            // A widget saved before it took widgets has no container: give it its empty one, which prints nothing.
             const elements = this.get('elements');
             if (!elements || !elements.length) {
-                this.config = elementor.widgetsCache[TYPE];
+                this.config = elementor.widgetsCache[type];
                 this.set('elements', elementorCommon.helpers.cloneObject(this.getDefaultChildren()));
             }
             super.initialize(options);
         }
     }
 
-    class GalleryView extends NestedView {
+    class View extends NestedView {
         getTemplateType() {
             return 'remote';
         }
@@ -49,21 +56,21 @@ function register() {
         }
     }
 
-    class Gallery extends Base {
+    class Type extends Base {
         getType() {
-            return TYPE;
+            return type;
         }
 
         getView() {
-            return GalleryView;
+            return View;
         }
 
         getModel() {
-            return GalleryModel;
+            return Model;
         }
     }
 
-    elementor.elementsManager.registerElementType(new Gallery());
+    return new Type();
 }
 
 // This file loads as a module (deferred), so Elementor's nested base may already be loaded, still loading
@@ -76,11 +83,10 @@ register();
 jQuery(window).on('elementor/nested-element-type-loaded', register);
 
 /*
- * In the editor each widget renders alone, so a widget in a Product Gallery can't see the gallery's product. Each
+ * In the editor each widget renders alone, so a widget in a Product Gallery or Buy Section can't see its product. Each
  * product widget's render request carries the product its parents resolve to (fctParents: by parent, plus 'current'
  * for the nearest), and a widget re-renders when that changes: a parent's product setting, a move, undo.
  */
-const PARENTS = { [TYPE]: 'product_gallery' };
 const sentParents = {};
 
 // The models around a widget, outermost first. From the model tree: a widget can render before its view is placed.
@@ -103,7 +109,7 @@ function parentProducts(id) {
     let inherited = 0;
     // From the outermost parent in: one on Current Product shows the product of the parent around it.
     (ancestors(id) || []).forEach((model) => {
-        const type = PARENTS[model.get('widgetType')];
+        const type = TYPES[model.get('widgetType')];
         if (!type) {
             return;
         }
@@ -116,8 +122,12 @@ function parentProducts(id) {
     return ids;
 }
 
+// Product widgets, and the buttons that follow a Buy Section they sit in.
+const PRODUCT_WIDGETS = '[data-widget_type^="fluentcart_"], [data-widget_type^="fluent_cart_add_to_cart."], [data-widget_type^="fluent_cart_buy_now."]';
+
 function isProductWidget(data) {
-    return data && typeof data.widgetType === 'string' && data.widgetType.indexOf('fluentcart_') === 0;
+    return data && typeof data.widgetType === 'string'
+        && (data.widgetType.indexOf('fluentcart_') === 0 || data.widgetType === 'fluent_cart_add_to_cart' || data.widgetType === 'fluent_cart_buy_now');
 }
 
 function wrapRenderRequests() {
@@ -140,7 +150,7 @@ function wrapRenderRequests() {
 function productWidgets() {
     const doc = elementor.$preview && elementor.$preview[0] && elementor.$preview[0].contentDocument;
 
-    return doc ? doc.querySelectorAll('[data-widget_type^="fluentcart_"][data-id]') : [];
+    return doc ? doc.querySelectorAll(PRODUCT_WIDGETS) : [];
 }
 
 // Widgets the editor opened with were rendered on the server with their parents' product: note it before a command.
@@ -175,7 +185,7 @@ function refresh(component, command) {
         return;
     }
     refreshParents();
-    doc.querySelectorAll('.elementor-widget-' + TYPE + '[data-id]').forEach((el) => {
+    doc.querySelectorAll(Object.keys(TYPES).map((type) => '.elementor-widget-' + type + '[data-id]').join(',')).forEach((el) => {
         const container = elementor.getContainer(el.getAttribute('data-id'));
         const view = container && container.view;
         if (view && view.fctFilled !== undefined && view.fctFilled !== filled(view.model)) {
