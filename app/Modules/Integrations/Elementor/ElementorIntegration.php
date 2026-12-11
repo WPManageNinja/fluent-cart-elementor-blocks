@@ -43,6 +43,7 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBu
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductExcerptWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductBuySectionWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductBuySectionNestedWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\VariationSelectorWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductContentWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductInfoWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductSkuWidget;
@@ -184,6 +185,7 @@ class ElementorIntegration
         $widgets_manager->register(new ProductExcerptWidget());
         if (static::canNestBuySection()) {
             $widgets_manager->register(new ProductBuySectionNestedWidget());
+            $widgets_manager->register(new VariationSelectorWidget());
         } else {
             $widgets_manager->register(new ProductBuySectionWidget());
         }
@@ -663,10 +665,12 @@ class ElementorIntegration
             && method_exists('\FluentCart\App\Services\Renderer\ProductRenderer', 'renderBuySectionWrapperStart');
     }
 
-    // In the editor a gallery part renders alone, with a notice and a preview: the notice shows outside a gallery,
-    // the preview inside one. The gallery's slot for its container takes no room in its layout.
+    // In the editor a gallery or Buy Section part renders alone, with a notice and a preview: the notice shows
+    // outside its parent, the preview inside. The parent's slot for its container takes no room in its layout.
     const GALLERY_EDITOR_CSS = '.elementor-widget-fluentcart_product_gallery .fct-gallery-child-notice { display: none; }'
         . ' .fct-gallery-child-notice ~ :not(.elementor-widget-fluentcart_product_gallery *) { display: none; }'
+        . ' .elementor-widget-fluentcart_product_buy_section .fct-buy-section-child-notice { display: none; }'
+        . ' .fct-buy-section-child-notice ~ :not(.elementor-widget-fluentcart_product_buy_section *) { display: none; }'
         . ' [data-fct-product-gallery] > .fct-gallery-elementor-children { display: contents; }'
         . ' [data-fluent-cart-product-pricing-section] > .fct-buy-section-elementor-children { display: contents; }';
 
