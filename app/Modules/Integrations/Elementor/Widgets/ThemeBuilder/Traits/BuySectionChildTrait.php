@@ -35,13 +35,13 @@ trait BuySectionChildTrait
         return $product;
     }
 
-    // Elementor sets the background in its own CSS; core needs .has-background to keep the store colours off it.
+    // Elementor sets the background in its own CSS; core needs .fct-has-background (not WordPress's, which themes may style) to keep the store colours off it.
     protected function backgroundClass(array $settings)
     {
         $type = isset($settings['button_background_background']) ? $settings['button_background_background'] : '';
         $hasColor = !empty($settings['button_background_color']) || !empty($settings['__globals__']['button_background_color']) || !empty($settings['button_background_image']['url']);
 
-        return ($type === 'gradient' || ($type === 'classic' && $hasColor)) ? 'has-background' : '';
+        return ($type === 'gradient' || ($type === 'classic' && $hasColor)) ? 'fct-has-background' : '';
     }
 
     /**

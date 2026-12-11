@@ -25,15 +25,15 @@ $html = (string) ob_get_clean();
 $test->check(strpos($html, 'data-fluent-cart-direct-checkout-button') !== false, 'the standalone Buy Now renders');
 $test->check(wp_style_is('fluentcart-direct-checkout-btn-css', 'enqueued'), 'the standalone Buy Now loads core\'s Buy Now stylesheet');
 
-// A background set in the widget marks the button .has-background, so core's store colours step aside (core #4011).
+// A background set in the widget marks the button .fct-has-background (not WordPress's has-background, which themes may style), so core's store colours step aside (core #4011).
 $render = function ($widgetType, $settings) use ($variant) {
     $element = \Elementor\Plugin::$instance->elements_manager->create_element_instance(['id' => 'fcbg' . wp_rand(), 'elType' => 'widget', 'widgetType' => $widgetType, 'settings' => ['variant_id' => (string) $variant->id] + $settings, 'elements' => []]);
     ob_start();
     $element->print_element();
     return (string) ob_get_clean();
 };
-$hasBackground = function ($html) {
-    return (bool) preg_match('/<(a|button)[^>]*class="[^"]*wp-element-button[^"]*\bhas-background\b/', $html);
+$hasBackground = function ($html, $class = 'fct-has-background') {
+    return (bool) preg_match('/<(a|button)[^>]*class="[^"]*wp-element-button[^"]*(?<![\w-])' . $class . '(?![\w-])/', $html);
 };
 $cases = [
     'no background'       => [[], false],
@@ -45,7 +45,8 @@ $cases = [
 foreach (['fluent_cart_add_to_cart' => 'Add to Cart', 'fluent_cart_buy_now' => 'Buy Now'] as $widgetType => $name) {
     foreach ($cases as $label => $case) {
         $html = $render($widgetType, $case[0]);
-        $test->check($hasBackground($html) === $case[1], $name . ', ' . $label . ': has-background ' . ($case[1] ? 'present' : 'absent'));
+        $test->check($hasBackground($html) === $case[1], $name . ', ' . $label . ': fct-has-background ' . ($case[1] ? 'present' : 'absent'));
+        $test->check(!$hasBackground($html, 'has-background'), $name . ', ' . $label . ': no WordPress has-background');
     }
 }
 

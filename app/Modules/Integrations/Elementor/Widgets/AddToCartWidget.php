@@ -148,7 +148,7 @@ class AddToCartWidget extends Widget_Base
                 'name'     => 'button_background',
                 'types'    => ['classic', 'gradient'],
                 'selector' => self::BUTTON,
-                // Re-render on change, so the editor gets .has-background like the live page.
+                // Re-render on change, so the editor gets .fct-has-background like the live page.
                 'fields_options' => [
                     'background' => ['render_type' => 'template'],
                     'color'      => ['render_type' => 'template'],
