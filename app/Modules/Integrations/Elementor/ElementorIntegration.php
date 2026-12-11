@@ -46,6 +46,7 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBu
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\VariationSelectorWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\VariationPriceWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\QuantityWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\BundleItemsWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductContentWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductInfoWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ThemeBuilder\ProductSkuWidget;
@@ -190,6 +191,7 @@ class ElementorIntegration
             $widgets_manager->register(new VariationSelectorWidget());
             $widgets_manager->register(new VariationPriceWidget());
             $widgets_manager->register(new QuantityWidget());
+            $widgets_manager->register(new BundleItemsWidget());
         } else {
             $widgets_manager->register(new ProductBuySectionWidget());
         }
