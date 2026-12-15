@@ -9,7 +9,7 @@ use FluentCart\App\Models\Product;
 use FluentCart\App\Models\ProductVariation;
 use FluentCart\App\Services\Renderer\CartRenderer;
 use FluentCart\App\Services\Renderer\CheckoutRenderer;
-use FluentCart\App\Services\Renderer\ProductRenderer;
+use FluentCartElementorBlocks\App\Services\Badges\BadgeState;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -71,7 +71,7 @@ class InlineCheckoutPreview
 
         if (!$variation) {
             $product = Product::query()->where('post_status', 'publish')->orderBy('ID', 'desc')->first();
-            $variation = $product ? ProductRenderer::startingVariant($product) : null;
+            $variation = $product ? BadgeState::startingVariant($product) : null;
         }
 
         return $variation ? CartHelper::generateCartFromVariation($variation, 1) : null;
