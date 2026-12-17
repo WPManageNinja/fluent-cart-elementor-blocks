@@ -78,6 +78,62 @@ if ($draft) {
 $test->same(trim(fceHandPickedHtml([])), '', 'nothing picked: nothing on the page');
 $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$a, $a, $b])])), [$a, $b], 'a product picked twice shows once');
 
+// Settings, as the block's: Products per page, then each device's Up to (px) and Columns; keys are core's names.
+// Elementor keeps only a few keys of each control outside the editor, so this records what the widget asks for.
+$recorder = new class extends HandPickedProductsWidget {
+    public $seen = [];
+
+    public function get_name()
+    {
+        return 'fce_test_hand_picked_controls';
+    }
+
+    public function add_control($id, array $args, $options = [])
+    {
+        $this->seen[$id] = $args;
+
+        return parent::add_control($id, $args, $options);
+    }
+};
+$recorder->get_controls();
+$controls = $recorder->seen;
+$keys = ['limit', 'desktop_width', 'tablet_width', 'mobile_width', 'columns_large', 'columns', 'columns_tablet', 'columns_mobile'];
+$test->same(array_values(array_intersect($keys, array_keys($controls))), $keys, 'the panel has the block\'s Settings fields');
+$test->same(array_map(function ($key) use ($controls) { return [$controls[$key]['min'] ?? null, $controls[$key]['max'] ?? null, $controls[$key]['placeholder'] ?? null]; }, ['limit', 'columns_large', 'columns', 'columns_tablet', 'columns_mobile', 'desktop_width', 'tablet_width', 'mobile_width']), [
+    [1, InnerBlocks::MAX_PRODUCTS, (string) HandPickedProductsWidget::DEFAULT_LIMIT],
+    [1, InnerBlocks::MAX_COLUMNS, '4'], [1, InnerBlocks::MAX_COLUMNS, '3'], [1, InnerBlocks::MAX_COLUMNS, '2'], [1, InnerBlocks::MAX_COLUMNS, '1'],
+    [InnerBlocks::MIN_WIDTH, InnerBlocks::MAX_WIDTH, '1440'], [InnerBlocks::MIN_WIDTH, InnerBlocks::MAX_WIDTH, '1024'], [InnerBlocks::MIN_WIDTH, InnerBlocks::MAX_WIDTH, '767'],
+], 'core\'s ranges, with the block\'s defaults shown while empty');
+$test->check(empty($controls['columns']['responsive']) && empty($controls['columns_tablet']['responsive']), 'the block\'s own devices, not Elementor\'s breakpoints');
+$notes = implode('', array_map(function ($key) use ($controls) { return (string) ($controls[$key]['raw'] ?? ''); }, array_keys($controls)));
+$test->check(strpos($notes, 'Each width must be smaller than the one above it.') !== false && strpos($notes, 'Wider than') !== false, 'the block\'s notes on the widths are in the panel');
+
+// Products per page cuts the picks, as the block's limit; core keeps it within 1 and its maximum.
+$test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => '2'])), [$c, $a], 'Products per page 2 shows the first two picks');
+$test->same(count(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => '0']))), 1, 'a count below 1 shows one product, as the block');
+$test->same(count(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => '']))), 3, 'an emptied count is the default');
+$test->same(count(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => 'abc']))), 3, 'a count that is not a number is the default');
+
+// Each device's columns and widths reach core's grid style; core clamps them and keeps the widths in order.
+$gridCss = function (array $settings) use ($a, $ids) {
+    preg_match('#<style>(.*?)</style>\s*<div id="([^"]+)" class="fct-hand-picked-products-grid">#s', fceHandPickedHtml(['product_ids' => $ids([$a])] + $settings), $match);
+
+    return isset($match[2]) ? str_replace($match[2], 'GRID', $match[1]) : '';
+};
+$test->same($gridCss([]), '#GRID{--fct-hand-picked-columns:4}@media (max-width:1440px){#GRID{--fct-hand-picked-columns:3}}@media (max-width:1024px){#GRID{--fct-hand-picked-columns:2}}@media (max-width:767px){#GRID{--fct-hand-picked-columns:1}}', 'core\'s default columns per device');
+$test->same($gridCss(['columns_large' => '5', 'columns' => '4', 'columns_tablet' => '3', 'columns_mobile' => '2', 'desktop_width' => '1300', 'tablet_width' => '900', 'mobile_width' => '600']), '#GRID{--fct-hand-picked-columns:5}@media (max-width:1300px){#GRID{--fct-hand-picked-columns:4}}@media (max-width:900px){#GRID{--fct-hand-picked-columns:3}}@media (max-width:600px){#GRID{--fct-hand-picked-columns:2}}', 'each device gets its columns up to its width');
+$test->same($gridCss(['columns_mobile' => '9', 'columns_large' => '0']), '#GRID{--fct-hand-picked-columns:1}@media (max-width:1440px){#GRID{--fct-hand-picked-columns:3}}@media (max-width:1024px){#GRID{--fct-hand-picked-columns:2}}@media (max-width:767px){#GRID{--fct-hand-picked-columns:6}}', 'columns stay within 1 and 6');
+$test->same($gridCss(['desktop_width' => '800', 'tablet_width' => '900']), $gridCss([]), 'widths out of order fall back to the standard widths, as the block');
+$test->same($gridCss(['columns' => '', 'tablet_width' => '']), $gridCss([]), 'an emptied field is its default');
+
+// The editor script keeps the notes in step with the widths.
+$editorScripts = function () {
+    global $wp_scripts;
+    return array_filter((array) ($wp_scripts->registered ?? []), function ($script) { return strpos((string) $script->src, 'hand-picked-products-editor') !== false; });
+};
+do_action('elementor/editor/after_enqueue_scripts');
+$test->check((bool) $editorScripts(), 'the editor loads the Hand-Picked Products script');
+
 // The editor gets a note instead of nothing.
 $empty = HandPickedProductsWidget::buildHtml([]);
 $test->check($empty['status'] === 'placeholder' && $empty['message'] !== '', 'the editor has a note when nothing is picked');

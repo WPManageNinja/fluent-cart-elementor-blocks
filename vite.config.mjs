@@ -36,6 +36,8 @@ const inputs = [
     'resources/elementor/tabs-editor.js',
     // Product Gallery's nested editor type. Built, not copied, so it needs its manifest entry too.
     'resources/elementor/gallery-editor.js',
+    // Hand-Picked Products' width notes in the panel. Built, not copied, so it needs its manifest entry too.
+    'resources/elementor/hand-picked-products-editor.js',
 ];
 
 let viteConfig;
