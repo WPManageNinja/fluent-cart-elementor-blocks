@@ -161,6 +161,21 @@
 
                 $select.select2(options);
 
+                // Select2 ticks a product's option where it already is, so a product removed and picked again would
+                // go back to its old place. A pick goes to the end, like a new one, and the field saves that order.
+                if (isMultiple) {
+                    $select.on('select2:select', function(e) {
+                        var $option = $select.find('option').filter(function() {
+                            return String(this.value) === String(e.params.data.id);
+                        });
+
+                        if ($option.length && $option.next('option').length) {
+                            $select.append($option);
+                            $select.trigger('change');
+                        }
+                    });
+                }
+
                 // And on every pick, while the picker is open.
                 var settings = self.container ? self.container.settings : self.elementSettingsModel;
 
@@ -192,6 +207,12 @@
                             : (Array.isArray(data.products) ? data.products : []);
 
                         if (Array.isArray(products)) {
+                            // The server answers in its own order; select2 saves in option order, so the
+                            // options go in the saved order or the next change would reorder the picks.
+                            var position = productIds.map(String);
+                            products.sort(function(a, b) {
+                                return position.indexOf(String(a.ID)) - position.indexOf(String(b.ID));
+                            });
                             $.each(products, function(i, product) {
                                 var option = new Option(product.post_title, product.ID, true, true);
                                 $select.append(option);
