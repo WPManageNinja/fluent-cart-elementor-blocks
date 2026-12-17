@@ -24,6 +24,7 @@ use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\Checkou
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\CurrencySwitcherWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\CustomerDashboardButtonWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\CustomerDashboardWidget;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\HandPickedProductsWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\MiniCartWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ProductCardWidget;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\ProductCarouselWidget;
@@ -165,6 +166,10 @@ class ElementorIntegration
 
         if (static::canShowTabs()) {
             $widgets_manager->register(new TabsWidget());
+        }
+
+        if (static::canShowHandPicked()) {
+            $widgets_manager->register(new HandPickedProductsWidget());
         }
 
         // Needs a core with multi-currency
@@ -654,6 +659,12 @@ class ElementorIntegration
             && class_exists('\Elementor\Modules\NestedElements\Base\Widget_Nested_Base');
     }
 
+    // Hand-Picked Products draws the picks through core's Hand-Picked Products block.
+    public static function canShowHandPicked(): bool
+    {
+        return method_exists('\FluentCart\App\Hooks\Handlers\BlockEditors\HandPickedProducts\InnerBlocks\InnerBlocks', 'gridStyle');
+    }
+
     // Product Gallery takes Gallery Content and Controls: needs core's parent product (#3982) and Elementor's nested
     // widgets, which need its Flexbox Container. Otherwise the gallery stays the flat widget it was.
     public static function canNestGallery(): bool
@@ -706,6 +717,11 @@ class ElementorIntegration
                     .fct-tabs.fct-tabs--editor > .fct-tab > .fct-tab__content { grid-row: 2; grid-column: 1 / -1; position: sticky; inset-inline-start: 0; box-sizing: border-box; width: 100cqw; box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 20%, transparent); }
                 }
             ');
+        }
+
+        // Hand-Picked Products: core's grid styles; it re-renders over AJAX, so its own enqueue comes too late.
+        if (static::canShowHandPicked()) {
+            HandPickedProductsWidget::enqueueAssets();
         }
 
         do_action('fluent_cart/advanced_variation/enqueue_assets');

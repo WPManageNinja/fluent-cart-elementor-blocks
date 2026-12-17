@@ -192,6 +192,12 @@
                             : (Array.isArray(data.products) ? data.products : []);
 
                         if (Array.isArray(products)) {
+                            // The server answers in its own order; select2 saves in option order, so the
+                            // options go in the saved order or the next change would reorder the picks.
+                            var position = productIds.map(String);
+                            products.sort(function(a, b) {
+                                return position.indexOf(String(a.ID)) - position.indexOf(String(b.ID));
+                            });
                             $.each(products, function(i, product) {
                                 var option = new Option(product.post_title, product.ID, true, true);
                                 $select.append(option);
