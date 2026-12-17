@@ -76,5 +76,11 @@
         'name' => 'gallery-editor',
         'src' => 'resources/elementor/gallery-editor.js',
         'isEntry' => true
+    ],
+    'resources/elementor/hand-picked-products-editor.js' => [
+        'file' => 'hand-picked-products-editor.js',
+        'name' => 'hand-picked-products-editor',
+        'src' => 'resources/elementor/hand-picked-products-editor.js',
+        'isEntry' => true
     ]
 ];

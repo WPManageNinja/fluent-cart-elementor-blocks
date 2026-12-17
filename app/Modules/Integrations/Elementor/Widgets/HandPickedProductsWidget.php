@@ -74,6 +74,83 @@ class HandPickedProductsWidget extends Widget_Base
         ]);
 
         $this->end_controls_section();
+
+        $this->registerSettingsControls();
+    }
+
+    // The block's Settings: Products per page, then each device's Up to (px) and Columns, widest first. Core's own
+    // devices and widths, not Elementor's breakpoints, so the grid matches the block.
+    private function registerSettingsControls()
+    {
+        $this->start_controls_section('settings_section', [
+            'label' => esc_html__('Settings', 'fluent-cart-elementor-blocks'),
+            'tab'   => Controls_Manager::TAB_CONTENT,
+        ]);
+
+        // Empty is the block's default, shown in the field.
+        $this->add_control('limit', $this->numberControl(esc_html__('Products per page', 'fluent-cart-elementor-blocks'), 1, InnerBlocks::MAX_PRODUCTS, self::DEFAULT_LIMIT));
+
+        $this->add_control('responsive_heading', [
+            'label'     => esc_html__('Responsive', 'fluent-cart-elementor-blocks'),
+            'type'      => Controls_Manager::HEADING,
+            'separator' => 'before',
+        ]);
+
+        $names = [
+            'large'   => esc_html__('Large desktop', 'fluent-cart-elementor-blocks'),
+            'desktop' => esc_html__('Desktop', 'fluent-cart-elementor-blocks'),
+            'tablet'  => esc_html__('Tablet', 'fluent-cart-elementor-blocks'),
+            'mobile'  => esc_html__('Mobile', 'fluent-cart-elementor-blocks'),
+        ];
+        foreach (InnerBlocks::DEVICE_COLUMNS as $device => $setting) {
+            $this->add_control($device . '_heading', [
+                'label' => $names[$device] ?? $device,
+                'type'  => Controls_Manager::HEADING,
+            ]);
+
+            if (isset(InnerBlocks::STANDARD_WIDTHS[$device])) {
+                $this->add_control($device . '_width', $this->numberControl(esc_html__('Up to (px)', 'fluent-cart-elementor-blocks'), InnerBlocks::MIN_WIDTH, InnerBlocks::MAX_WIDTH, InnerBlocks::STANDARD_WIDTHS[$device]));
+            } else {
+                // Large desktop is every screen wider than Desktop; the editor script follows the Desktop width.
+                /* translators: %s: the Desktop width in px */
+                $wider = __('Wider than %spx', 'fluent-cart-elementor-blocks');
+                $this->add_control($device . '_wider', [
+                    'type'            => Controls_Manager::RAW_HTML,
+                    'raw'             => sprintf(
+                        '<span class="fct-hp-wider" data-template="%s" data-standard="%s" data-min="%d" data-max="%d">%s</span>',
+                        esc_attr($wider),
+                        esc_attr(wp_json_encode(InnerBlocks::STANDARD_WIDTHS)),
+                        InnerBlocks::MIN_WIDTH,
+                        InnerBlocks::MAX_WIDTH,
+                        esc_html(sprintf($wider, InnerBlocks::STANDARD_WIDTHS['desktop']))
+                    ),
+                    'content_classes' => 'elementor-control-field-description',
+                ]);
+            }
+
+            $this->add_control($setting['attribute'], $this->numberControl(esc_html__('Columns', 'fluent-cart-elementor-blocks'), 1, InnerBlocks::MAX_COLUMNS, $setting['default']));
+        }
+
+        // As the block: out of order, the page uses the standard widths. The editor script shows it then.
+        $this->add_control('width_order_note', [
+            'type'            => Controls_Manager::RAW_HTML,
+            'raw'             => '<span class="fct-hp-width-order">' . esc_html__('Each width must be smaller than the one above it.', 'fluent-cart-elementor-blocks') . '</span>',
+            'content_classes' => 'elementor-panel-alert elementor-panel-alert-warning',
+        ]);
+
+        $this->end_controls_section();
+    }
+
+    private function numberControl(string $label, int $min, int $max, int $default): array
+    {
+        return [
+            'label'       => $label,
+            'type'        => Controls_Manager::NUMBER,
+            'min'         => $min,
+            'max'         => $max,
+            'step'        => 1,
+            'placeholder' => (string) $default,
+        ];
     }
 
     protected function render()
@@ -107,7 +184,10 @@ class HandPickedProductsWidget extends Widget_Base
             return ['status' => 'placeholder', 'message' => __('Select products in the Products section.', 'fluent-cart-elementor-blocks')];
         }
 
-        $products = InnerBlocks::products($productIds, self::DEFAULT_LIMIT);
+        // Core keeps the count within 1 and its maximum, as the block's.
+        $limit = $settings['limit'] ?? '';
+        $limit = is_numeric($limit) ? (int) $limit : self::DEFAULT_LIMIT;
+        $products = InnerBlocks::products($productIds, $limit);
         if (!$products) {
             return ['status' => 'placeholder', 'message' => __('None of the picked products are published.', 'fluent-cart-elementor-blocks')];
         }
@@ -121,7 +201,7 @@ class HandPickedProductsWidget extends Widget_Base
         ob_start();
         echo '<div class="fct-hand-picked-products">';
         // The block's columns per device; only whole numbers and this id go in.
-        echo '<style>' . InnerBlocks::gridStyle([], $gridId) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core builds it from integers and the id
+        echo '<style>' . InnerBlocks::gridStyle(self::gridContext($settings), $gridId) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core builds it from integers and the id
         echo '<div id="' . esc_attr($gridId) . '" class="fct-hand-picked-products-grid">';
         foreach ($products as $product) {
             // Core's Classic card, the card the block draws.
@@ -130,6 +210,20 @@ class HandPickedProductsWidget extends Widget_Base
         echo '</div></div>';
 
         return ['status' => 'ready', 'html' => (string) ob_get_clean()];
+    }
+
+    /** The Settings as the block's context, for core's grid style; an emptied field is left to its default. */
+    private static function gridContext(array $settings): array
+    {
+        $context = [];
+        foreach (InnerBlocks::gridAttributes() as $attribute) {
+            $value = $settings[$attribute] ?? '';
+            if ($value !== '' && $value !== null) {
+                $context['fluent-cart/' . $attribute] = $value;
+            }
+        }
+
+        return $context;
     }
 
     /**
