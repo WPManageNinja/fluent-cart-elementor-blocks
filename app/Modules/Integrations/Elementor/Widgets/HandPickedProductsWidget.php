@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 
 /**
  * The core Hand-Picked Products block for Elementor: the picked products as core's Classic cards in core's grid.
- * Core decides which picks show (published, picked order, the limit).
+ * Core decides which picks show (published, picked order, the block's filters, the limit).
  */
 class HandPickedProductsWidget extends Widget_Base
 {
@@ -76,6 +76,7 @@ class HandPickedProductsWidget extends Widget_Base
         $this->end_controls_section();
 
         $this->registerSettingsControls();
+        $this->registerFilterControls();
     }
 
     // The block's Settings: Products per page, then each device's Up to (px) and Columns, widest first. Core's own
@@ -171,6 +172,40 @@ class HandPickedProductsWidget extends Widget_Base
         $this->end_controls_section();
     }
 
+    // The block's Filters.
+    private function registerFilterControls()
+    {
+        $this->start_controls_section('filters_section', [
+            'label' => esc_html__('Filters', 'fluent-cart-elementor-blocks'),
+            'tab'   => Controls_Manager::TAB_CONTENT,
+        ]);
+
+        $this->add_control('on_sale', [
+            'label' => esc_html__('Show only products on sale', 'fluent-cart-elementor-blocks'),
+            'type'  => Controls_Manager::SWITCHER,
+        ]);
+
+        $names = [
+            'in-stock'     => esc_html__('In stock', 'fluent-cart-elementor-blocks'),
+            'out-of-stock' => esc_html__('Out of stock', 'fluent-cart-elementor-blocks'),
+        ];
+        $options = [];
+        foreach (InnerBlocks::STOCK_STATUSES as $status) {
+            $options[$status] = $names[$status] ?? $status;
+        }
+        $this->add_control('stock_status', [
+            'label'       => esc_html__('Stock status', 'fluent-cart-elementor-blocks'),
+            'type'        => Controls_Manager::SELECT2,
+            'multiple'    => true,
+            'label_block' => true,
+            'options'     => $options,
+            'default'     => [],
+            'description' => esc_html__('Leave empty to show every stock status.', 'fluent-cart-elementor-blocks'),
+        ]);
+
+        $this->end_controls_section();
+    }
+
     private function numberControl(string $label, int $min, int $max, int $default): array
     {
         return [
@@ -217,9 +252,11 @@ class HandPickedProductsWidget extends Widget_Base
         // Core keeps the count within 1 and its maximum, as the block's.
         $limit = $settings['limit'] ?? '';
         $limit = is_numeric($limit) ? (int) $limit : self::DEFAULT_LIMIT;
-        $products = InnerBlocks::products($productIds, $limit);
+        $products = InnerBlocks::products($productIds, $limit, InnerBlocks::filters(self::filters($settings)));
         if (!$products) {
-            return ['status' => 'placeholder', 'message' => __('None of the picked products are published.', 'fluent-cart-elementor-blocks')];
+            return ['status' => 'placeholder', 'message' => InnerBlocks::products($productIds, $limit)
+                ? __('None of the picked products match the filters.', 'fluent-cart-elementor-blocks')
+                : __('None of the picked products are published.', 'fluent-cart-elementor-blocks')];
         }
 
         self::enqueueAssets();
@@ -259,6 +296,18 @@ class HandPickedProductsWidget extends Widget_Base
         }
 
         return $context;
+    }
+
+    /** The Filters, as core's filters() reads them. */
+    private static function filters(array $settings): array
+    {
+        $statuses = $settings['stock_status'] ?? [];
+
+        return [
+            // Elementor's switch saves 'yes' or ''; only 'yes' is on.
+            'on_sale'      => ($settings['on_sale'] ?? '') === 'yes',
+            'stock_status' => is_array($statuses) ? array_values($statuses) : [],
+        ];
     }
 
     /**
