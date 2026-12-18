@@ -381,6 +381,39 @@ if ($category) {
     echo "  (taxonomies skipped: no category holds some products and not others)\n";
 }
 
+// Created: Within or Before, and Any time or one of core's periods, as the block; two of Elementor's own selects.
+$test->same([$controls['created_operator']['type'] ?? null, $controls['created_operator']['label'] ?? null, $controls['created_operator']['options'] ?? null, $controls['created_operator']['default'] ?? null], [\Elementor\Controls_Manager::SELECT, 'Created', ['in' => 'Within', 'not-in' => 'Before'], 'in'], 'Created is Within or Before, Within by default');
+$periodNames = ['-1 day' => 'Last 24 hours', '-7 days' => 'Last 7 days', '-30 days' => 'Last 30 days', '-3 months' => 'Last 3 months'];
+$test->same([$controls['created_period']['type'] ?? null, $controls['created_period']['label'] ?? null, $controls['created_period']['options'] ?? null, $controls['created_period']['default'] ?? null], [\Elementor\Controls_Manager::SELECT, 'Created period', ['' => 'Any time'] + array_intersect_key($periodNames, array_flip(InnerBlocks::CREATED_PERIODS)), ''], 'the period is Any time or core\'s periods in its order, Any time by default');
+
+// Core counts the period back from the render time in UTC and decides, as the block.
+$byCreated = function (array $created) use ($poolIds) {
+    return array_map(function ($product) { return (int) $product->ID; }, InnerBlocks::products($poolIds, InnerBlocks::MAX_PRODUCTS, InnerBlocks::filters(['created' => $created])));
+};
+$createdSplit = null;
+foreach (InnerBlocks::CREATED_PERIODS as $period) {
+    $within = $byCreated(['operator' => 'in', 'value' => $period]);
+    $before = array_values(array_diff($poolIds, $within));
+    if ($within && $before) {
+        $createdSplit = [$period, $within[0], $before[0]];
+        break;
+    }
+}
+if ($createdSplit) {
+    [$period, $newer, $older] = $createdSplit;
+    $pairAge = ['product_ids' => $ids([$older, $newer])];
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_period' => $period])), [$newer], "Within {$period} by default: only the newer pick");
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_operator' => 'in', 'created_period' => $period])), [$newer], 'Within: only the newer pick');
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_operator' => 'not-in', 'created_period' => $period])), [$older], 'Before: only the older pick');
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_operator' => 'not-in', 'created_period' => ''])), [$older, $newer], 'Any time: every pick');
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_period' => '-2 years'])), [$older, $newer], 'a period core does not offer filters nothing');
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['created_operator' => 'x', 'created_period' => $period])), [$newer], 'an unknown choice is Within, as the block');
+    $test->same(fceCards(fceHandPickedHtml($pairAge + ['limit' => 1, 'created_period' => $period])), [$newer], 'the filter runs before Products per page');
+    $test->same(trim(fceHandPickedHtml(['product_ids' => $ids([$older]), 'created_period' => $period])), '', 'no pick within the period: nothing on the page');
+} else {
+    echo "  (created skipped: every product is on one side of every period)\n";
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;
