@@ -1,5 +1,5 @@
-// Hand-Picked Products panel: the block's notes on the widths follow the typed widths, as in the block. Elementor's
-// conditions cannot compare two settings, so this script does it.
+// Hand-Picked Products panel: the block's notes on the widths and the price range follow the typed values, as in the
+// block. Elementor's conditions cannot compare two settings, so this script does it.
 
 // The widths as core's grid style reads them: a whole number within the range, else the standard width; out of order,
 // the standard widths apply.
@@ -14,26 +14,35 @@ function widthNotes(settings, standard, min, max) {
     return { inOrder, desktop: inOrder ? widths.desktop : standard.desktop };
 }
 
-function sync(panelEl, settings) {
-    const wider = panelEl.querySelector('.fct-hp-wider');
-    // The Settings section is closed: nothing to update.
-    if (!wider) {
-        return;
-    }
-    const notes = widthNotes(settings.toJSON(), JSON.parse(wider.dataset.standard), Number(wider.dataset.min), Number(wider.dataset.max));
-    const text = wider.dataset.template.replace('%s', notes.desktop);
-    // Only real changes, or the observer below would see its own update and run again.
-    if (wider.textContent !== text) {
-        wider.textContent = text;
-    }
-    // The whole control, or its empty warning box would stay.
-    panelEl.querySelectorAll('.fct-hp-width-order').forEach((note) => {
+// The whole control, or its empty warning box would stay. Only real changes, or the observer below would see its own
+// update and run again.
+function showNote(panelEl, selector, shown) {
+    panelEl.querySelectorAll(selector).forEach((note) => {
         const control = note.closest('.elementor-control') || note;
-        const display = notes.inOrder ? 'none' : '';
+        const display = shown ? '' : 'none';
         if (control.style.display !== display) {
             control.style.display = display;
         }
     });
+}
+
+function sync(panelEl, settings) {
+    const values = settings.toJSON();
+    const wider = panelEl.querySelector('.fct-hp-wider');
+    // Only while the Settings section is open.
+    if (wider) {
+        const notes = widthNotes(values, JSON.parse(wider.dataset.standard), Number(wider.dataset.min), Number(wider.dataset.max));
+        const text = wider.dataset.template.replace('%s', notes.desktop);
+        if (wider.textContent !== text) {
+            wider.textContent = text;
+        }
+        showNote(panelEl, '.fct-hp-width-order', !notes.inOrder);
+    }
+
+    // As the block: empty or 0 is no limit, so only two real prices can be out of order.
+    const min = parseFloat(values.price_min);
+    const max = parseFloat(values.price_max);
+    showNote(panelEl, '.fct-hp-price-order', min > 0 && max > 0 && max < min);
 }
 
 function onOpen(panel, model) {
