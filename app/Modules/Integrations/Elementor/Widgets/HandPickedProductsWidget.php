@@ -14,6 +14,8 @@ use FluentCart\App\Services\Renderer\ProductCardRender;
 use FluentCart\App\Services\Filter\ShopAttributeFilter;
 use FluentCart\App\Services\Renderer\RenderHelper;
 use FluentCart\App\Vite;
+use FluentCart\Api\Taxonomy;
+use FluentCart\Framework\Support\Str;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductSelectControl;
 
 if (!defined('ABSPATH')) {
@@ -248,6 +250,18 @@ class HandPickedProductsWidget extends Widget_Base
             ),
         ]);
 
+        // One field per public product taxonomy, a plugin's too, as the block and the Bricks element.
+        foreach (self::taxonomyFields() as $taxonomy => $field) {
+            $this->add_control('taxonomy_terms_' . $taxonomy, [
+                'label'       => $field['label'],
+                'type'        => Controls_Manager::SELECT2,
+                'multiple'    => true,
+                'label_block' => true,
+                'options'     => $field['options'],
+                'default'     => [],
+            ]);
+        }
+
         $this->end_controls_section();
     }
 
@@ -282,6 +296,63 @@ class HandPickedProductsWidget extends Widget_Base
         }
 
         return $options;
+    }
+
+    /**
+     * Each public product taxonomy with every term, named as the block names it. Keys are "term-{id}": number keys
+     * would come out sorted by ID in the editor, not in the term tree's order. Read once a request.
+     */
+    private static function taxonomyFields(): array
+    {
+        static $fields = null;
+        if ($fields === null) {
+            $fields = [];
+            foreach (Taxonomy::getTaxonomies() as $taxonomy) {
+                $options = [];
+                foreach (self::uniqueLabels(self::flattenTerms(Taxonomy::getFormattedTerms($taxonomy, false, null, 'value', 'label'))) as $id => $label) {
+                    $options['term-' . $id] = $label;
+                }
+                $fields[$taxonomy] = ['label' => Str::headline($taxonomy), 'options' => $options];
+            }
+        }
+
+        return $fields;
+    }
+
+    /** A term tree as id => "Parent › Child". */
+    private static function flattenTerms(array $terms, array $parents = []): array
+    {
+        $options = [];
+        foreach ($terms as $term) {
+            $names = array_merge($parents, [html_entity_decode((string) ($term['label'] ?? ''), ENT_QUOTES)]);
+            $options[(string) ($term['value'] ?? '')] = implode(' › ', $names);
+            $options += self::flattenTerms((array) ($term['children'] ?? []), $names);
+        }
+
+        return $options;
+    }
+
+    /**
+     * As the block's term names: a repeated name gets its ID, and the ID again while the name is still taken,
+     * as "A (2)" can be another term's own name.
+     */
+    private static function uniqueLabels(array $options): array
+    {
+        $names = array_map('strval', array_values($options));
+        $counts = array_count_values($names);
+        $taken = [];
+        $unique = [];
+        foreach ($options as $value => $own) {
+            $own = (string) $own;
+            $label = $counts[$own] > 1 ? $own . ' (' . $value . ')' : $own;
+            while (isset($taken[$label]) || ($label !== $own && in_array($label, $names, true))) {
+                $label .= ' (' . $value . ')';
+            }
+            $taken[$label] = true;
+            $unique[$value] = $label;
+        }
+
+        return $unique;
     }
 
     /** Saved "groupId:termId" values as the block's selection, "attr_{groupId}" => term IDs; core keeps the limits. */
@@ -402,7 +473,23 @@ class HandPickedProductsWidget extends Widget_Base
             'price_min'    => $settings['price_min'] ?? '',
             'price_max'    => $settings['price_max'] ?? '',
             'attribute_terms' => self::attributeSelection($settings['attribute_terms'] ?? []),
+            'taxonomy_terms'  => self::taxonomySelection($settings),
         ];
+    }
+
+    /** Each taxonomy field's "term-{id}" values as taxonomy => term IDs; core keeps known taxonomies only. */
+    private static function taxonomySelection(array $settings): array
+    {
+        $selection = [];
+        foreach (Taxonomy::getTaxonomies() as $taxonomy) {
+            foreach ((array) ($settings['taxonomy_terms_' . $taxonomy] ?? []) as $value) {
+                if (is_string($value) && preg_match('/^term-([1-9]\d*)$/', $value, $match)) {
+                    $selection[$taxonomy][] = $match[1];
+                }
+            }
+        }
+
+        return $selection;
     }
 
     /**
