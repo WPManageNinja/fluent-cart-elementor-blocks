@@ -231,6 +231,72 @@ if ($span) {
     $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$span]), 'price_min' => $middle, 'price_max' => $middle])), [$span], 'a range inside a pick\'s price span shows the pick');
 }
 
+// Product attributes: Elementor's own multiple select, one option per term as "Attribute: Term", as the Bricks element.
+$attributeOptions = $controls['attribute_terms']['options'] ?? [];
+$test->same([$controls['attribute_terms']['type'] ?? null, $controls['attribute_terms']['multiple'] ?? null, $controls['attribute_terms']['label'] ?? null, $controls['attribute_terms']['default'] ?? null], [\Elementor\Controls_Manager::SELECT2, true, 'Product attributes', []], 'Product attributes is Elementor\'s own multiple select, none by default');
+$terms = \FluentCart\App\Models\AttributeTerm::query()->from('fct_atts_terms as t')->join('fct_atts_groups as g', 'g.id', '=', 't.group_id')
+    ->orderBy('g.serial')->orderBy('g.id')->orderBy('t.serial')->orderBy('t.id')->get(['t.id as term_id', 't.title as term_title', 'g.id as group_id', 'g.title as group_title'])->all();
+$test->same(array_keys($attributeOptions), array_map(function ($row) { return $row->group_id . ':' . $row->term_id; }, $terms), 'every term, in the attribute library\'s order');
+$first = $terms[0] ?? null;
+$test->check(!$first || strpos((string) ($attributeOptions[$first->group_id . ':' . $first->term_id] ?? ''), $first->group_title . ': ' . $first->term_title) === 0, 'each named "Attribute: Term"');
+$test->same(count(array_unique($attributeOptions)), count($attributeOptions), 'no two options share a name');
+$test->check(strpos((string) ($controls['attribute_terms']['description'] ?? ''), (string) \FluentCart\App\Services\Filter\ShopAttributeFilter::maxGroups()) !== false, 'the help names the shop\'s limits');
+
+// Saved as "groupId:termId" values and read as the block's selection. Core decides, as the block: terms of one
+// attribute: any; several attributes: all, in one variation.
+$termValues = function (array $chosen) {
+    $values = [];
+    foreach ($chosen as $key => $termIds) {
+        foreach ($termIds as $termId) {
+            $values[] = substr($key, 5) . ':' . $termId;
+        }
+    }
+
+    return $values;
+};
+$poolIds = array_map(function ($product) { return (int) $product->ID; }, $pool);
+$matches = function (array $chosen) use ($poolIds) {
+    return array_map(function ($product) { return (int) $product->ID; }, InnerBlocks::products($poolIds, InnerBlocks::MAX_PRODUCTS, InnerBlocks::filters(['attribute_terms' => $chosen])));
+};
+$byTerm = [];
+foreach (\FluentCart\App\Models\AttributeTerm::query()->get(['id', 'group_id'])->all() as $term) {
+    $foundIds = $matches(['attr_' . $term->group_id => [(int) $term->id]]);
+    if ($foundIds && count($foundIds) < count($poolIds)) {
+        $byTerm[] = [(int) $term->group_id, (int) $term->id, $foundIds];
+    }
+}
+$withTerm = 0;
+foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+    $other = array_values(array_diff($poolIds, $foundIds));
+    if ($other) {
+        [$termGroup, $termKey, $withTerm, $withoutTerm] = [$groupId, $termId, $foundIds[0], $other[0]];
+        break;
+    }
+}
+if ($withTerm) {
+    $pair = ['product_ids' => $ids([$withoutTerm, $withTerm])];
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => $termValues(['attr_' . $termGroup => [$termKey]])])), [$withTerm], 'a term shows only the picks that have it');
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => []])), [$withoutTerm, $withTerm], 'no term: every pick');
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => ['x', '0:' . $termKey, $termGroup . ':']])), [$withoutTerm, $withTerm], 'a saved value that is not a term filters nothing');
+    $test->same(trim(fceHandPickedHtml(['product_ids' => $ids([$withoutTerm]), 'attribute_terms' => $termValues(['attr_' . $termGroup => [$termKey]])])), '', 'no pick has the term: nothing on the page');
+    foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+        if ($groupId === $termGroup && $termId !== $termKey && !in_array($withTerm, $foundIds, true)) {
+            $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$withTerm, $foundIds[0]]), 'attribute_terms' => $termValues(['attr_' . $groupId => [$termKey, $termId]])])), [$withTerm, $foundIds[0]], 'terms of one attribute: a pick with any of them shows');
+            break;
+        }
+    }
+    foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+        if ($groupId !== $termGroup) {
+            $chosen = ['attr_' . $termGroup => [$termKey], 'attr_' . $groupId => [$termId]];
+            $picks = array_slice(array_values(array_unique(array_merge([$withTerm], $foundIds))), 0, 9);
+            $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids($picks), 'attribute_terms' => $termValues($chosen)])), array_values(array_intersect($picks, $matches($chosen))), 'two attributes: only the picks core finds with both');
+            break;
+        }
+    }
+} else {
+    echo "  (attributes skipped: no term is on some products and not others)\n";
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;
