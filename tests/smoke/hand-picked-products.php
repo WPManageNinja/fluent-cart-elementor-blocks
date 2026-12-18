@@ -310,18 +310,29 @@ foreach ($taxonomies as $taxonomy) {
     $labels = array_values($control['options'] ?? []);
     $test->same([$control['type'] ?? null, $control['multiple'] ?? null, $control['label'] ?? null, $sortedOffered, count(array_unique($labels)) === count($labels)], [\Elementor\Controls_Manager::SELECT2, true, \FluentCart\Framework\Support\Str::headline($taxonomy), $termIds, true], "{$taxonomy}: every term, several at once, each with its own name");
 }
-// Keys that are not plain numbers, or the editor would sort the options by ID instead of the term tree.
+// Keys that are not plain numbers, or the editor would sort the options by ID instead of the term tree. A store with
+// no categories has no options, which is fine.
 $categoryOptions = $controls['taxonomy_terms_product-categories']['options'] ?? [];
-$test->check($categoryOptions && !array_filter(array_keys($categoryOptions), 'is_int'), 'the term tree order survives in the editor');
+$test->check(!array_filter(array_keys($categoryOptions), 'is_int'), 'the term tree order survives in the editor');
+// Every subcategory is named by its whole path, as the block, and comes after its parent.
+$keys = array_keys($categoryOptions);
+$misnamed = [];
+$misplaced = [];
 foreach (get_terms(['taxonomy' => 'product-categories', 'hide_empty' => false]) as $term) {
-    if ($term->parent) {
-        $parent = get_term($term->parent);
-        $test->check(strpos((string) ($categoryOptions['term-' . $term->term_id] ?? ''), html_entity_decode($parent->name, ENT_QUOTES) . ' › ' . html_entity_decode($term->name, ENT_QUOTES)) === 0, 'a subcategory is named "Parent › Child", as the block');
-        $keys = array_keys($categoryOptions);
-        $test->check(array_search('term-' . $term->parent, $keys, true) < array_search('term-' . $term->term_id, $keys, true), 'and comes after its parent');
-        break;
+    if (!$term->parent) {
+        continue;
+    }
+    $names = array_map(function ($id) { return html_entity_decode(get_term($id)->name, ENT_QUOTES); }, array_reverse(get_ancestors($term->term_id, 'product-categories', 'taxonomy')));
+    $names[] = html_entity_decode($term->name, ENT_QUOTES);
+    if (strpos((string) ($categoryOptions['term-' . $term->term_id] ?? ''), implode(' › ', $names)) !== 0) {
+        $misnamed[] = $term->term_id;
+    }
+    if (array_search('term-' . $term->parent, $keys, true) > array_search('term-' . $term->term_id, $keys, true)) {
+        $misplaced[] = $term->term_id;
     }
 }
+$test->same($misnamed, [], 'each subcategory is named by its whole path ("Grandparent › Parent › Child"), as the block');
+$test->same($misplaced, [], 'and comes after its parent');
 
 // Core decides, as the block: terms of one taxonomy: any; several taxonomies: all.
 $inTerm = function (string $taxonomy, array $termIds) use ($poolIds) {
