@@ -262,6 +262,32 @@ class HandPickedProductsWidget extends Widget_Base
             ]);
         }
 
+        // Created: Within or Before, and the period, counted back from now; Any time is no condition.
+        $this->add_control('created_operator', [
+            'label'     => esc_html__('Created', 'fluent-cart-elementor-blocks'),
+            'type'      => Controls_Manager::SELECT,
+            'separator' => 'before',
+            'options'   => [
+                'in'     => esc_html__('Within', 'fluent-cart-elementor-blocks'),
+                'not-in' => esc_html__('Before', 'fluent-cart-elementor-blocks'),
+            ],
+            'default'   => 'in',
+        ]);
+
+        $periods = [
+            '-1 day'    => esc_html__('Last 24 hours', 'fluent-cart-elementor-blocks'),
+            '-7 days'   => esc_html__('Last 7 days', 'fluent-cart-elementor-blocks'),
+            '-30 days'  => esc_html__('Last 30 days', 'fluent-cart-elementor-blocks'),
+            '-3 months' => esc_html__('Last 3 months', 'fluent-cart-elementor-blocks'),
+        ];
+        $this->add_control('created_period', [
+            'label'   => esc_html__('Created period', 'fluent-cart-elementor-blocks'),
+            'type'    => Controls_Manager::SELECT,
+            // Core's periods, in its order.
+            'options' => ['' => esc_html__('Any time', 'fluent-cart-elementor-blocks')] + array_intersect_key($periods, array_flip(InnerBlocks::CREATED_PERIODS)),
+            'default' => '',
+        ]);
+
         $this->end_controls_section();
     }
 
@@ -474,6 +500,8 @@ class HandPickedProductsWidget extends Widget_Base
             'price_max'    => $settings['price_max'] ?? '',
             'attribute_terms' => self::attributeSelection($settings['attribute_terms'] ?? []),
             'taxonomy_terms'  => self::taxonomySelection($settings),
+            // Core keeps a known period only, and Within unless Before ("not-in") is chosen.
+            'created'         => ['operator' => $settings['created_operator'] ?? '', 'value' => $settings['created_period'] ?? ''],
         ];
     }
 
