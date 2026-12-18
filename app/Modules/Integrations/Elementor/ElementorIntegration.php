@@ -359,13 +359,14 @@ class ElementorIntegration
             );
         }
 
-        // Hand-Picked Products' notes on the widths.
+        // Hand-Picked Products' notes on the widths and prices. Versioned by its file: a cached older copy would not
+        // know a newer note and would leave it showing.
         if (static::canShowHandPicked()) {
             Enqueue::script(
                 'fluent-cart-elementor-hand-picked-products-editor',
                 'elementor/hand-picked-products-editor.js',
                 ['elementor-editor', 'jquery'],
-                FLUENTCART_ELEMENTOR_BLOCKS_VERSION,
+                static::assetVersion('assets/hand-picked-products-editor.js'),
                 true
             );
         }

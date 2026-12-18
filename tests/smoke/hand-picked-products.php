@@ -238,6 +238,9 @@ $editorScripts = function () {
 };
 do_action('elementor/editor/after_enqueue_scripts');
 $test->check((bool) $editorScripts(), 'the editor loads the Hand-Picked Products script');
+// Versioned by the built file, so a browser holding an older copy of the script fetches the new one.
+$built = dirname(__DIR__, 2) . '/assets/hand-picked-products-editor.js';
+$test->same(array_values(array_map(function ($script) { return (string) $script->ver; }, $editorScripts())), [file_exists($built) ? (string) filemtime($built) : FLUENTCART_ELEMENTOR_BLOCKS_VERSION], 'the editor script\'s version changes with its file');
 
 // The editor gets a note instead of nothing.
 $empty = HandPickedProductsWidget::buildHtml([]);
