@@ -90,6 +90,36 @@ class HandPickedProductsWidget extends Widget_Base
         // Empty is the block's default, shown in the field.
         $this->add_control('limit', $this->numberControl(esc_html__('Products per page', 'fluent-cart-elementor-blocks'), 1, InnerBlocks::MAX_PRODUCTS, self::DEFAULT_LIMIT));
 
+        $this->add_control('width_mode', [
+            'label'   => esc_html__('Width', 'fluent-cart-elementor-blocks'),
+            'type'    => Controls_Manager::SELECT,
+            'options' => [
+                'fill'  => esc_html__('Fill', 'fluent-cart-elementor-blocks'),
+                'fixed' => esc_html__('Fixed', 'fluent-cart-elementor-blocks'),
+            ],
+            'default' => 'fill',
+        ]);
+
+        // The block's help for each choice.
+        foreach (['fill' => __('The widget fills the available width.', 'fluent-cart-elementor-blocks'), 'fixed' => __('The widget keeps this width and stays centred.', 'fluent-cart-elementor-blocks')] as $mode => $help) {
+            $this->add_control('width_' . $mode . '_help', [
+                'type'            => Controls_Manager::RAW_HTML,
+                'raw'             => esc_html($help),
+                'content_classes' => 'elementor-control-field-description',
+                'condition'       => ['width_mode' => $mode],
+            ]);
+        }
+
+        // Empty until typed, as the block's; Fixed with no width stays full width.
+        $this->add_control('fixed_width', [
+            'label'     => esc_html__('Width (px)', 'fluent-cart-elementor-blocks'),
+            'type'      => Controls_Manager::NUMBER,
+            'min'       => InnerBlocks::FIXED_WIDTH['min'],
+            'max'       => InnerBlocks::FIXED_WIDTH['max'],
+            'step'      => 1,
+            'condition' => ['width_mode' => 'fixed'],
+        ]);
+
         $this->add_control('responsive_heading', [
             'label'     => esc_html__('Responsive', 'fluent-cart-elementor-blocks'),
             'type'      => Controls_Manager::HEADING,
@@ -199,7 +229,12 @@ class HandPickedProductsWidget extends Widget_Base
         $gridId = RenderHelper::uniqueId('fct-hand-picked-grid');
 
         ob_start();
-        echo '<div class="fct-hand-picked-products">';
+        // Width > Fixed, as core writes it on the block's wrapper.
+        $widthStyle = InnerBlocks::blockWidthStyle([
+            'width_mode'  => $settings['width_mode'] ?? '',
+            'fixed_width' => $settings['fixed_width'] ?? '',
+        ]);
+        echo '<div class="fct-hand-picked-products"' . ($widthStyle ? ' style="' . esc_attr($widthStyle) . '"' : '') . '>';
         // The block's columns per device; only whole numbers and this id go in.
         echo '<style>' . InnerBlocks::gridStyle(self::gridContext($settings), $gridId) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core builds it from integers and the id
         echo '<div id="' . esc_attr($gridId) . '" class="fct-hand-picked-products-grid">';

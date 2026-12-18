@@ -108,6 +108,25 @@ $test->check(empty($controls['columns']['responsive']) && empty($controls['colum
 $notes = implode('', array_map(function ($key) use ($controls) { return (string) ($controls[$key]['raw'] ?? ''); }, array_keys($controls)));
 $test->check(strpos($notes, 'Each width must be smaller than the one above it.') !== false && strpos($notes, 'Wider than') !== false, 'the block\'s notes on the widths are in the panel');
 
+// Width: Fill or Fixed, and Width (px) only for Fixed, as the block; core writes the style on the block's wrapper.
+$test->same([$controls['width_mode']['options'] ?? null, $controls['width_mode']['default'] ?? null], [['fill' => 'Fill', 'fixed' => 'Fixed'], 'fill'], 'Width is Fill or Fixed, Fill by default');
+$test->same([$controls['fixed_width']['min'] ?? null, $controls['fixed_width']['max'] ?? null, $controls['fixed_width']['condition'] ?? null], [InnerBlocks::FIXED_WIDTH['min'], InnerBlocks::FIXED_WIDTH['max'], ['width_mode' => 'fixed']], 'Width (px) has core\'s range and shows only for Fixed');
+$test->check(strpos($notes, 'The widget fills the available width.') !== false && strpos($notes, 'The widget keeps this width and stays centred.') !== false, 'the block\'s help for each width');
+$wrapperStyle = function (array $settings) use ($a, $ids) {
+    if (!preg_match('#<div class="fct-hand-picked-products"([^>]*)>#', fceHandPickedHtml(['product_ids' => $ids([$a])] + $settings), $match)) {
+        return null;
+    }
+    preg_match('#style="([^"]*)"#', $match[1], $style);
+
+    return $style[1] ?? '';
+};
+$test->same($wrapperStyle([]), '', 'the cards sit in the block\'s wrapper, full width by default');
+$test->same($wrapperStyle(['width_mode' => 'fixed', 'fixed_width' => 600]), 'width:min(600px, 100%);margin-left:auto;margin-right:auto;', 'Fixed 600 px: that width, centred, within its column');
+$test->same($wrapperStyle(['width_mode' => 'fixed', 'fixed_width' => 50]), 'width:min(200px, 100%);margin-left:auto;margin-right:auto;', 'Fixed below the minimum is the minimum');
+$test->same($wrapperStyle(['width_mode' => 'fixed', 'fixed_width' => 9999]), 'width:min(2560px, 100%);margin-left:auto;margin-right:auto;', 'Fixed above the maximum is the maximum');
+$test->same($wrapperStyle(['width_mode' => 'fixed', 'fixed_width' => '']), '', 'Fixed with no width typed yet: full width');
+$test->same($wrapperStyle(['width_mode' => 'fill', 'fixed_width' => 600]), '', 'Fill ignores a width typed for Fixed');
+
 // Products per page cuts the picks, as the block's limit; core keeps it within 1 and its maximum.
 $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => '2'])), [$c, $a], 'Products per page 2 shows the first two picks');
 $test->same(count(fceCards(fceHandPickedHtml(['product_ids' => $ids([$c, $a, $b]), 'limit' => '0']))), 1, 'a count below 1 shows one product, as the block');
