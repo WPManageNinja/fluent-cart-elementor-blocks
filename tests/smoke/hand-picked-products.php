@@ -187,6 +187,50 @@ if ($inStock && $outOfStock) {
     echo "  (stock status skipped: the store needs a product in stock and one out of stock)\n";
 }
 
+// Price range: Min and Max in the store currency, cents steps, empty shows Auto; the block's order note.
+$test->same(array_map(function ($key) use ($controls) { return [$controls[$key]['type'] ?? null, $controls[$key]['label'] ?? null, $controls[$key]['min'] ?? null, $controls[$key]['step'] ?? null, $controls[$key]['placeholder'] ?? null]; }, ['price_min', 'price_max']), [
+    [\Elementor\Controls_Manager::NUMBER, 'Min price', 0, 0.01, 'Auto'],
+    [\Elementor\Controls_Manager::NUMBER, 'Max price', 0, 0.01, 'Auto'],
+], 'Min and Max price take cents, empty shows Auto');
+$test->check(strpos($notes, 'Price range') !== false || in_array('Price range', array_column($controls, 'label'), true), 'the block\'s Price range heading');
+$test->check(strpos(implode('', array_map(function ($control) { return (string) ($control['raw'] ?? ''); }, $controls)), 'Max must not be lower than Min, or no pick can show.') !== false, 'the block\'s note for Max below Min is in the panel');
+
+// A pick shows when its price span overlaps the range, as the block; core reads the store currency.
+$single = [];
+$span = 0;
+foreach ($pool as $product) {
+    $detail = $product->detail;
+    if (!$detail || (int) $detail->min_price <= 0) {
+        continue;
+    }
+    if ((int) $detail->min_price === (int) $detail->max_price) {
+        $single[(int) $detail->min_price] = $single[(int) $detail->min_price] ?? (int) $product->ID;
+    } elseif (!$span) {
+        $span = (int) $product->ID;
+        $spanPrices = [(int) $detail->min_price, (int) $detail->max_price];
+    }
+}
+ksort($single);
+if (count($single) >= 2) {
+    $cheapPrice = array_key_first($single);
+    $dearPrice = array_key_last($single);
+    [$cheap, $dear] = [$single[$cheapPrice], $single[$dearPrice]];
+    $money = function (int $cents) { return $cents / 100; };
+    $both = ['product_ids' => $ids([$cheap, $dear])];
+    $test->same(fceCards(fceHandPickedHtml($both + ['price_min' => $money($cheapPrice), 'price_max' => $money($cheapPrice)])), [$cheap], 'Min and Max at one price: only the picks at that price');
+    $test->same(fceCards(fceHandPickedHtml($both + ['price_min' => $money($cheapPrice + 1)])), [$dear], 'a Min one cent above a price leaves that pick out');
+    $test->same(fceCards(fceHandPickedHtml($both + ['price_max' => $money($dearPrice - 1)])), [$cheap], 'a Max one cent below a price leaves that pick out');
+    $test->same(trim(fceHandPickedHtml($both + ['price_min' => $money($dearPrice), 'price_max' => $money($cheapPrice)])), '', 'Max below Min: no pick shows');
+    $test->same(fceCards(fceHandPickedHtml($both + ['price_min' => '', 'price_max' => 0])), [$cheap, $dear], 'empty or 0 is no limit');
+    $test->same(fceCards(fceHandPickedHtml($both + ['price_min' => 'abc'])), [$cheap, $dear], 'a price that is not a number is no limit');
+} else {
+    echo "  (price range skipped: the store needs two products with different single prices)\n";
+}
+if ($span) {
+    $middle = ($spanPrices[0] + $spanPrices[1]) / 200;
+    $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$span]), 'price_min' => $middle, 'price_max' => $middle])), [$span], 'a range inside a pick\'s price span shows the pick');
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;

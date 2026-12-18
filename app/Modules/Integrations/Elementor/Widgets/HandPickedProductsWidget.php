@@ -203,6 +203,31 @@ class HandPickedProductsWidget extends Widget_Base
             'description' => esc_html__('Leave empty to show every stock status.', 'fluent-cart-elementor-blocks'),
         ]);
 
+        $this->add_control('price_heading', [
+            'label'     => esc_html__('Price range', 'fluent-cart-elementor-blocks'),
+            'type'      => Controls_Manager::HEADING,
+            'separator' => 'before',
+        ]);
+
+        // In the store currency, to the cent; empty is no limit, shown as Auto, as the block's.
+        foreach (['price_min' => esc_html__('Min price', 'fluent-cart-elementor-blocks'), 'price_max' => esc_html__('Max price', 'fluent-cart-elementor-blocks')] as $key => $label) {
+            $this->add_control($key, [
+                'label'       => $label,
+                'type'        => Controls_Manager::NUMBER,
+                'min'         => 0,
+                'max'         => 9999999999.99,
+                'step'        => 0.01,
+                'placeholder' => esc_html__('Auto', 'fluent-cart-elementor-blocks'),
+            ]);
+        }
+
+        // As the block: no pick can show then. The editor script shows it only while Max is below Min.
+        $this->add_control('price_order_note', [
+            'type'            => Controls_Manager::RAW_HTML,
+            'raw'             => '<span class="fct-hp-price-order">' . esc_html__('Max must not be lower than Min, or no pick can show.', 'fluent-cart-elementor-blocks') . '</span>',
+            'content_classes' => 'elementor-panel-alert elementor-panel-alert-warning',
+        ]);
+
         $this->end_controls_section();
     }
 
@@ -307,6 +332,9 @@ class HandPickedProductsWidget extends Widget_Base
             // Elementor's switch saves 'yes' or ''; only 'yes' is on.
             'on_sale'      => ($settings['on_sale'] ?? '') === 'yes',
             'stock_status' => is_array($statuses) ? array_values($statuses) : [],
+            // In the store currency; core turns them into cents, and empty or 0 is no limit.
+            'price_min'    => $settings['price_min'] ?? '',
+            'price_max'    => $settings['price_max'] ?? '',
         ];
     }
 
