@@ -297,6 +297,90 @@ if ($withTerm) {
     echo "  (attributes skipped: no term is on some products and not others)\n";
 }
 
+// Taxonomies: Elementor's own multiple select per public product taxonomy, a plugin's too, with every term named as
+// the block names it ("Parent › Child"); as the Bricks element.
+$taxonomies = array_values(\FluentCart\Api\Taxonomy::getTaxonomies());
+foreach ($taxonomies as $taxonomy) {
+    $control = $controls['taxonomy_terms_' . $taxonomy] ?? [];
+    $termIds = array_map(function ($id) { return 'term-' . $id; }, get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false, 'fields' => 'ids']));
+    sort($termIds);
+    $offered = array_keys($control['options'] ?? []);
+    $sortedOffered = $offered;
+    sort($sortedOffered);
+    $labels = array_values($control['options'] ?? []);
+    $test->same([$control['type'] ?? null, $control['multiple'] ?? null, $control['label'] ?? null, $sortedOffered, count(array_unique($labels)) === count($labels)], [\Elementor\Controls_Manager::SELECT2, true, \FluentCart\Framework\Support\Str::headline($taxonomy), $termIds, true], "{$taxonomy}: every term, several at once, each with its own name");
+}
+// Keys that are not plain numbers, or the editor would sort the options by ID instead of the term tree. A store with
+// no categories has no options, which is fine.
+$categoryOptions = $controls['taxonomy_terms_product-categories']['options'] ?? [];
+$test->check(!array_filter(array_keys($categoryOptions), 'is_int'), 'the term tree order survives in the editor');
+// Every subcategory is named by its whole path, as the block, and comes after its parent.
+$keys = array_keys($categoryOptions);
+$misnamed = [];
+$misplaced = [];
+foreach (get_terms(['taxonomy' => 'product-categories', 'hide_empty' => false]) as $term) {
+    if (!$term->parent) {
+        continue;
+    }
+    $names = array_map(function ($id) { return html_entity_decode(get_term($id)->name, ENT_QUOTES); }, array_reverse(get_ancestors($term->term_id, 'product-categories', 'taxonomy')));
+    $names[] = html_entity_decode($term->name, ENT_QUOTES);
+    if (strpos((string) ($categoryOptions['term-' . $term->term_id] ?? ''), implode(' › ', $names)) !== 0) {
+        $misnamed[] = $term->term_id;
+    }
+    if (array_search('term-' . $term->parent, $keys, true) > array_search('term-' . $term->term_id, $keys, true)) {
+        $misplaced[] = $term->term_id;
+    }
+}
+$test->same($misnamed, [], 'each subcategory is named by its whole path ("Grandparent › Parent › Child"), as the block');
+$test->same($misplaced, [], 'and comes after its parent');
+
+// Core decides, as the block: terms of one taxonomy: any; several taxonomies: all.
+$inTerm = function (string $taxonomy, array $termIds) use ($poolIds) {
+    return array_map(function ($product) { return (int) $product->ID; }, InnerBlocks::products($poolIds, InnerBlocks::MAX_PRODUCTS, InnerBlocks::filters(['taxonomy_terms' => [$taxonomy => $termIds]])));
+};
+$byTaxTerm = [];
+foreach ($taxonomies as $taxonomy) {
+    foreach (get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false]) as $term) {
+        $foundIds = $inTerm($taxonomy, [(string) $term->term_id]);
+        if ($foundIds && count($foundIds) < count($poolIds)) {
+            $byTaxTerm[$taxonomy][(string) $term->term_id] = $foundIds;
+        }
+    }
+}
+$category = $byTaxTerm['product-categories'] ?? [];
+if ($category) {
+    $catTerm = (string) array_key_first($category);
+    $inCat = $category[$catTerm][0];
+    $outCat = array_values(array_diff($poolIds, $category[$catTerm]))[0];
+    $pairCat = ['product_ids' => $ids([$outCat, $inCat])];
+    $test->same(fceCards(fceHandPickedHtml($pairCat + ['taxonomy_terms_product-categories' => ['term-' . $catTerm]])), [$inCat], 'a category shows only the picks in it');
+    $test->same(fceCards(fceHandPickedHtml($pairCat + ['taxonomy_terms_product-categories' => []])), [$outCat, $inCat], 'no category: every pick');
+    $test->same(fceCards(fceHandPickedHtml($pairCat + ['taxonomy_terms_product-categories' => ['x', 'term-0', 'term-']])), [$outCat, $inCat], 'a saved value that is not a term filters nothing');
+    $test->same(fceCards(fceHandPickedHtml($pairCat + ['taxonomy_terms_not-a-taxonomy' => ['term-' . $catTerm]])), [$outCat, $inCat], 'a taxonomy that is gone filters nothing');
+    $test->same(trim(fceHandPickedHtml(['product_ids' => $ids([$outCat]), 'taxonomy_terms_product-categories' => ['term-' . $catTerm]])), '', 'no pick in the category: nothing on the page');
+    foreach ($category as $other => $otherFound) {
+        $onlyOther = array_values(array_diff($otherFound, $category[$catTerm]));
+        $onlyFirst = array_values(array_diff($category[$catTerm], $otherFound));
+        if ($onlyOther && $onlyFirst) {
+            $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$onlyFirst[0], $onlyOther[0]]), 'taxonomy_terms_product-categories' => ['term-' . $catTerm, 'term-' . $other]])), [$onlyFirst[0], $onlyOther[0]], 'terms of one taxonomy: a pick in any of them shows');
+            break;
+        }
+    }
+    foreach ($byTaxTerm as $taxonomy => $termsFound) {
+        if ($taxonomy === 'product-categories') {
+            continue;
+        }
+        $otherTerm = (string) array_key_first($termsFound);
+        $chosen = ['product-categories' => [$catTerm], $taxonomy => [$otherTerm]];
+        $picks = array_slice(array_values(array_unique(array_merge($category[$catTerm], $termsFound[$otherTerm]))), 0, 9);
+        $both = array_map(function ($product) { return (int) $product->ID; }, InnerBlocks::products($picks, 9, InnerBlocks::filters(['taxonomy_terms' => $chosen])));
+        $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids($picks), 'taxonomy_terms_product-categories' => ['term-' . $catTerm], 'taxonomy_terms_' . $taxonomy => ['term-' . $otherTerm]])), $both, "two taxonomies ({$taxonomy}): only the picks core finds in both");
+        break;
+    }
+} else {
+    echo "  (taxonomies skipped: no category holds some products and not others)\n";
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;
