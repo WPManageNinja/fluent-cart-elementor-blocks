@@ -17,7 +17,7 @@ The runner (`tests/bin/run-all.sh`) is modelled on FluentCart core's regression 
 
 | Tier | Folder | Needs | What it checks |
 |---|---|---|---|
-| static | `tests/static/`, `tests/js/` | PHP, Node | Every PHP file parses (`php -l`). Every translation call uses `fluent-cart-elementor-blocks`. Version and text domain agree across the plugin header, constant, readme, config and POT. The `tests/js/*.mjs` files test editor scripts in Node with a stand-in DOM (needs `npm install` once). |
+| static | `tests/static/` | PHP only | Every PHP file parses (`php -l`). Every translation call uses `fluent-cart-elementor-blocks`. Version and text domain agree across the plugin header, constant, readme, config and POT. |
 | smoke | `tests/smoke/` | Local site | Every FluentCart widget renders with its default settings on the most-reviewed product: no exceptions, no PHP warnings from this add-on, and the key markup of the product and review widgets. Reads only. |
 | integration | `tests/integration/` | Local site | The bundled template library: a deleted template comes back on request, and nothing duplicates. This tier writes, but only to the templates this add-on seeds into Elementor's library. |
 

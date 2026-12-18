@@ -5,15 +5,15 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets;
 use Elementor\Controls_Manager;
 use Elementor\Widget_Base;
 use FluentCart\App\Hooks\Handlers\BlockEditors\HandPickedProducts\InnerBlocks\InnerBlocks;
+use FluentCart\App\Models\AttributeGroup;
+use FluentCart\App\Models\AttributeTerm;
 use FluentCart\App\Modules\Data\ProductDataSetup;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCart\App\Services\Renderer\ProductCardLayoutPresets;
 use FluentCart\App\Services\Renderer\ProductCardRender;
 use FluentCart\App\Services\Filter\ShopAttributeFilter;
 use FluentCart\App\Services\Renderer\RenderHelper;
-use FluentCart\App\Services\URL;
 use FluentCart\App\Vite;
-use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\AttributeTermsControl;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductSelectControl;
 
 if (!defined('ABSPATH')) {
@@ -231,53 +231,70 @@ class HandPickedProductsWidget extends Widget_Base
             'content_classes' => 'elementor-panel-alert elementor-panel-alert-warning',
         ]);
 
-        // The block's grouped picker, in a control of its own; saved as the block's selection, as JSON.
+        // Elementor's own multiple select, one option per term, as the Bricks element; saved as "groupId:termId".
         $this->add_control('attribute_terms', [
-            'label'      => esc_html__('Product attributes', 'fluent-cart-elementor-blocks'),
-            'type'       => AttributeTermsControl::TYPE,
-            'separator'  => 'before',
-            'limits'     => ['groups' => ShopAttributeFilter::maxGroups(), 'terms' => ShopAttributeFilter::maxTerms()],
-            'manage_url' => URL::getDashboardUrl('products/attributes'),
-            'strings'    => self::attributeStrings(),
+            'label'       => esc_html__('Product attributes', 'fluent-cart-elementor-blocks'),
+            'type'        => Controls_Manager::SELECT2,
+            'multiple'    => true,
+            'label_block' => true,
+            'separator'   => 'before',
+            'options'     => self::attributeTermOptions(),
+            'default'     => [],
+            'description' => sprintf(
+                /* translators: 1: most attributes, 2: most terms per attribute */
+                esc_html__('A pick shows when one variation has a chosen term of every chosen attribute. Up to %1$d attributes, %2$d terms each.', 'fluent-cart-elementor-blocks'),
+                ShopAttributeFilter::maxGroups(),
+                ShopAttributeFilter::maxTerms()
+            ),
         ]);
 
         $this->end_controls_section();
     }
 
-    /** The attribute picker's text, keyed by the English it shows. */
-    private static function attributeStrings(): array
+    /**
+     * Every term as "groupId:termId" => "Attribute: Term", in the attribute library's order. A repeated attribute name
+     * carries its ID. Read once a request: Elementor builds the controls on the page too.
+     */
+    private static function attributeTermOptions(): array
     {
-        return [
-            'Product attributes' => __('Product attributes', 'fluent-cart-elementor-blocks'),
-            'Search attributes' => __('Search attributes', 'fluent-cart-elementor-blocks'),
-            'Manage attributes' => __('Manage attributes', 'fluent-cart-elementor-blocks'),
-            'Load more attributes' => __('Load more attributes', 'fluent-cart-elementor-blocks'),
-            'Loading…' => __('Loading…', 'fluent-cart-elementor-blocks'),
-            'No attributes match your search.' => __('No attributes match your search.', 'fluent-cart-elementor-blocks'),
-            'No attributes yet.' => __('No attributes yet.', 'fluent-cart-elementor-blocks'),
-            'Unknown term' => __('Unknown term', 'fluent-cart-elementor-blocks'),
-            'The attributes could not be loaded. Reload the editor to try again.' => __('The attributes could not be loaded. Reload the editor to try again.', 'fluent-cart-elementor-blocks'),
-            /* translators: %s: term name */
-            'Remove %s' => __('Remove %s', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: how many terms an attribute has */
-            '%d term' => __('%d term', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: how many terms an attribute has */
-            '%d terms' => __('%d terms', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: how many products have the term */
-            '%d product' => __('%d product', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: how many products have the term */
-            '%d products' => __('%d products', 'fluent-cart-elementor-blocks'),
-            /* translators: %s: attribute name */
-            'Show %s terms' => __('Show %s terms', 'fluent-cart-elementor-blocks'),
-            /* translators: %s: attribute name */
-            'Hide %s terms' => __('Hide %s terms', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: most terms the shop keeps per attribute */
-            'Over %d terms: choose them one by one.' => __('Over %d terms: choose them one by one.', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: most attributes the shop keeps */
-            'Up to %d attributes. Remove one to add another.' => __('Up to %d attributes. Remove one to add another.', 'fluent-cart-elementor-blocks'),
-            /* translators: %d: most terms the shop keeps per attribute */
-            'Up to %d terms per attribute.' => __('Up to %d terms per attribute.', 'fluent-cart-elementor-blocks'),
-        ];
+        static $options = null;
+        if ($options !== null) {
+            return $options;
+        }
+
+        $rows = AttributeTerm::query()->from('fct_atts_terms as attr_term')
+            ->join('fct_atts_groups as attr_group', 'attr_group.id', '=', 'attr_term.group_id')
+            ->orderBy('attr_group.serial', 'ASC')
+            ->orderBy('attr_group.id', 'ASC')
+            ->orderBy('attr_term.serial', 'ASC')
+            ->orderBy('attr_term.id', 'ASC')
+            ->get(['attr_term.id as term_id', 'attr_term.title as term_title', 'attr_group.id as group_id', 'attr_group.title as group_title'])
+            ->all();
+
+        $titles = array_count_values(array_map('strval', AttributeGroup::query()->pluck('title')->all()));
+        $options = [];
+        foreach ($rows as $row) {
+            $group = (string) $row->group_title;
+            if (($titles[$group] ?? 0) > 1) {
+                $group .= ' (#' . (int) $row->group_id . ')';
+            }
+            $options[(int) $row->group_id . ':' . (int) $row->term_id] = $group . ': ' . $row->term_title;
+        }
+
+        return $options;
+    }
+
+    /** Saved "groupId:termId" values as the block's selection, "attr_{groupId}" => term IDs; core keeps the limits. */
+    private static function attributeSelection($values): array
+    {
+        $selection = [];
+        foreach ((array) $values as $value) {
+            if (is_string($value) && preg_match('/^([1-9]\d*):([1-9]\d*)$/', $value, $match)) {
+                $selection['attr_' . $match[1]][] = (int) $match[2];
+            }
+        }
+
+        return $selection;
     }
 
     private function numberControl(string $label, int $min, int $max, int $default): array
@@ -384,8 +401,7 @@ class HandPickedProductsWidget extends Widget_Base
             // In the store currency; core turns them into cents, and empty or 0 is no limit.
             'price_min'    => $settings['price_min'] ?? '',
             'price_max'    => $settings['price_max'] ?? '',
-            // Saved as JSON of the block's selection; core keeps the shop's format and limits.
-            'attribute_terms' => (array) json_decode((string) ($settings['attribute_terms'] ?? ''), true),
+            'attribute_terms' => self::attributeSelection($settings['attribute_terms'] ?? []),
         ];
     }
 

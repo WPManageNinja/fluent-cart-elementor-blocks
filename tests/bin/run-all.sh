@@ -4,7 +4,7 @@
 #
 # Usage:
 #   tests/bin/run-all.sh                    # static + smoke + integration
-#   tests/bin/run-all.sh static             # php -l, consistency checks and tests/js (no WordPress)
+#   tests/bin/run-all.sh static             # php -l and consistency checks (no WordPress)
 #   tests/bin/run-all.sh smoke              # every widget renders on a real product
 #   tests/bin/run-all.sh integration        # template library self-heal
 #   tests/bin/run-all.sh smoke render       # only test files whose name contains "render"
@@ -77,16 +77,6 @@ run_static()
     code=$?
     record "static: $(basename "$file" .php)" "$code"
   done < <(tier_files static)
-
-  # Editor scripts' logic in Node with a stand-in DOM; needs `npm install` once (esbuild).
-  for file in "$PLUGIN_DIR/tests/js"/*.mjs; do
-    [ -f "$file" ] || continue
-    if [ -n "$FILTER" ] && [[ "$(basename "$file")" != *"$FILTER"* ]]; then
-      continue
-    fi
-    (cd "$PLUGIN_DIR" && node "$file")
-    record "static: js $(basename "$file" .mjs)" "$?"
-  done
   echo
 }
 

@@ -82,11 +82,5 @@
         'name' => 'hand-picked-products-editor',
         'src' => 'resources/elementor/hand-picked-products-editor.js',
         'isEntry' => true
-    ],
-    'resources/elementor/attribute-terms-control.js' => [
-        'file' => 'attribute-terms-control.js',
-        'name' => 'attribute-terms-control',
-        'src' => 'resources/elementor/attribute-terms-control.js',
-        'isEntry' => true
     ]
 ];
