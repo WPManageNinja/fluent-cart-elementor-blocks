@@ -38,6 +38,8 @@ const inputs = [
     'resources/elementor/gallery-editor.js',
     // Hand-Picked Products' width notes in the panel. Built, not copied, so it needs its manifest entry too.
     'resources/elementor/hand-picked-products-editor.js',
+    // Hand-Picked Products' Product attributes picker. Built, not copied, so it needs its manifest entry too.
+    'resources/elementor/attribute-terms-control.js',
 ];
 
 let viteConfig;

@@ -7,6 +7,7 @@ use FluentCart\App\Helpers\Helper;
 use FluentCart\App\Services\Renderer\MiniCartRenderer;
 use FluentCart\App\Services\Renderer\ProductCardRender;
 use FluentCart\Framework\Support\Arr;
+use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\AttributeTermsControl;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductSelectControl;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ReviewLayoutPresetControl;
@@ -223,6 +224,10 @@ class ElementorIntegration
         $controls_manager->register(new ProductVariationSelectControl());
         $controls_manager->register(new ProductSelectControl());
 
+        if (static::canShowHandPicked()) {
+            $controls_manager->register(new AttributeTermsControl());
+        }
+
         // The layout picker reads core's presets; same gate as the widgets.
         if (ReviewSupport::coreHasReviews()) {
             $controls_manager->register(new ReviewLayoutPresetControl());
@@ -367,6 +372,14 @@ class ElementorIntegration
                 'elementor/hand-picked-products-editor.js',
                 ['elementor-editor', 'jquery'],
                 static::assetVersion('assets/hand-picked-products-editor.js'),
+                true
+            );
+            // The Product attributes picker. After the editor script that sets the REST root and nonce it reads.
+            Enqueue::script(
+                'fluent-cart-elementor-attribute-terms-control',
+                'elementor/attribute-terms-control.js',
+                ['elementor-editor', 'jquery', 'fluent-cart-elementor-editor'],
+                static::assetVersion('assets/attribute-terms-control.js'),
                 true
             );
         }

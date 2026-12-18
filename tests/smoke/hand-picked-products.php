@@ -231,6 +231,60 @@ if ($span) {
     $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$span]), 'price_min' => $middle, 'price_max' => $middle])), [$span], 'a range inside a pick\'s price span shows the pick');
 }
 
+// Product attributes: the block's grouped picker in a control of its own, with the shop's limits and the library link.
+$test->check(\Elementor\Plugin::$instance->controls_manager->get_control('fluent_attribute_terms') instanceof \FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\AttributeTermsControl, 'the attribute picker control is registered');
+$test->same([
+    $controls['attribute_terms']['type'] ?? null,
+    $controls['attribute_terms']['label'] ?? null,
+    $controls['attribute_terms']['limits'] ?? null,
+    strpos((string) ($controls['attribute_terms']['manage_url'] ?? ''), 'products/attributes') !== false,
+], ['fluent_attribute_terms', 'Product attributes', ['groups' => \FluentCart\App\Services\Filter\ShopAttributeFilter::maxGroups(), 'terms' => \FluentCart\App\Services\Filter\ShopAttributeFilter::maxTerms()], true], 'Product attributes gets the shop\'s limits and links to the attribute library');
+
+// Saved as the block's selection, "attr_{groupId}" => term IDs, as JSON. Core decides, as the block: terms of one
+// attribute: any; several attributes: all, in one variation.
+$poolIds = array_map(function ($product) { return (int) $product->ID; }, $pool);
+$matches = function (array $chosen) use ($poolIds) {
+    return array_map(function ($product) { return (int) $product->ID; }, InnerBlocks::products($poolIds, InnerBlocks::MAX_PRODUCTS, InnerBlocks::filters(['attribute_terms' => $chosen])));
+};
+$byTerm = [];
+foreach (\FluentCart\App\Models\AttributeTerm::query()->get(['id', 'group_id'])->all() as $term) {
+    $foundIds = $matches(['attr_' . $term->group_id => [(int) $term->id]]);
+    if ($foundIds && count($foundIds) < count($poolIds)) {
+        $byTerm[] = [(int) $term->group_id, (int) $term->id, $foundIds];
+    }
+}
+$withTerm = 0;
+foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+    $other = array_values(array_diff($poolIds, $foundIds));
+    if ($other) {
+        [$termGroup, $termKey, $withTerm, $withoutTerm] = [$groupId, $termId, $foundIds[0], $other[0]];
+        break;
+    }
+}
+if ($withTerm) {
+    $pair = ['product_ids' => $ids([$withoutTerm, $withTerm])];
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => wp_json_encode(['attr_' . $termGroup => [$termKey]])])), [$withTerm], 'a term shows only the picks that have it');
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => ''])), [$withoutTerm, $withTerm], 'no term: every pick');
+    $test->same(fceCards(fceHandPickedHtml($pair + ['attribute_terms' => 'not json'])), [$withoutTerm, $withTerm], 'a saved value that is not a selection filters nothing');
+    $test->same(trim(fceHandPickedHtml(['product_ids' => $ids([$withoutTerm]), 'attribute_terms' => wp_json_encode(['attr_' . $termGroup => [$termKey]])])), '', 'no pick has the term: nothing on the page');
+    foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+        if ($groupId === $termGroup && $termId !== $termKey && !in_array($withTerm, $foundIds, true)) {
+            $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids([$withTerm, $foundIds[0]]), 'attribute_terms' => wp_json_encode(['attr_' . $groupId => [$termKey, $termId]])])), [$withTerm, $foundIds[0]], 'terms of one attribute: a pick with any of them shows');
+            break;
+        }
+    }
+    foreach ($byTerm as [$groupId, $termId, $foundIds]) {
+        if ($groupId !== $termGroup) {
+            $chosen = ['attr_' . $termGroup => [$termKey], 'attr_' . $groupId => [$termId]];
+            $picks = array_slice(array_values(array_unique(array_merge([$withTerm], $foundIds))), 0, 9);
+            $test->same(fceCards(fceHandPickedHtml(['product_ids' => $ids($picks), 'attribute_terms' => wp_json_encode($chosen)])), array_values(array_intersect($picks, $matches($chosen))), 'two attributes: only the picks core finds with both');
+            break;
+        }
+    }
+} else {
+    echo "  (attributes skipped: no term is on some products and not others)\n";
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;
@@ -241,6 +295,10 @@ $test->check((bool) $editorScripts(), 'the editor loads the Hand-Picked Products
 // Versioned by the built file, so a browser holding an older copy of the script fetches the new one.
 $built = dirname(__DIR__, 2) . '/assets/hand-picked-products-editor.js';
 $test->same(array_values(array_map(function ($script) { return (string) $script->ver; }, $editorScripts())), [file_exists($built) ? (string) filemtime($built) : FLUENTCART_ELEMENTOR_BLOCKS_VERSION], 'the editor script\'s version changes with its file');
+// The editor loads the picker's script, versioned by its file.
+$pickerScript = array_filter((array) ($GLOBALS['wp_scripts']->registered ?? []), function ($script) { return strpos((string) $script->src, 'attribute-terms-control') !== false; });
+$builtPicker = dirname(__DIR__, 2) . '/assets/attribute-terms-control.js';
+$test->same(array_values(array_map(function ($script) { return (string) $script->ver; }, $pickerScript)), [file_exists($builtPicker) ? (string) filemtime($builtPicker) : FLUENTCART_ELEMENTOR_BLOCKS_VERSION], 'the editor loads the attribute picker, versioned by its file');
 
 // The editor gets a note instead of nothing.
 $empty = HandPickedProductsWidget::buildHtml([]);
