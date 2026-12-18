@@ -10,6 +10,7 @@ require __DIR__ . '/../lib/assert.php';
 
 use FluentCart\App\Hooks\Handlers\BlockEditors\HandPickedProducts\InnerBlocks\InnerBlocks;
 use FluentCart\App\Models\Product;
+use FluentCart\App\Services\Renderer\ProductRenderer;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\ElementorIntegration;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Widgets\HandPickedProductsWidget;
 
@@ -145,6 +146,47 @@ $test->same($gridCss(['columns_mobile' => '9', 'columns_large' => '0']), '#GRID{
 $test->same($gridCss(['desktop_width' => '800', 'tablet_width' => '900']), $gridCss([]), 'widths out of order fall back to the standard widths, as the block');
 $test->same($gridCss(['columns' => '', 'tablet_width' => '']), $gridCss([]), 'an emptied field is its default');
 
+// Filters, as the block's: On sale is a switch, Stock status a multiple select of core's statuses.
+$test->same([$controls['on_sale']['type'] ?? null, $controls['on_sale']['label'] ?? null], [\Elementor\Controls_Manager::SWITCHER, 'Show only products on sale'], 'the block\'s On sale switch');
+$test->same([$controls['stock_status']['type'] ?? null, $controls['stock_status']['multiple'] ?? null, $controls['stock_status']['options'] ?? null, $controls['stock_status']['default'] ?? null], [\Elementor\Controls_Manager::SELECT2, true, array_combine(InnerBlocks::STOCK_STATUSES, ['In stock', 'Out of stock']), []], 'Stock status offers core\'s statuses, none by default');
+$test->same([$controls['stock_status']['label'] ?? null, $controls['stock_status']['description'] ?? null], ['Stock status', 'Leave empty to show every stock status.'], 'the block\'s Stock status label and help');
+
+// On sale and Stock status keep only the matching picks, as the block; core decides each product's state.
+$pool = Product::query()->where('post_status', 'publish')->orderBy('ID', 'DESC')->limit(200)->get()->all();
+$pick = function (callable $match) use ($pool) {
+    foreach ($pool as $product) {
+        if ($match($product)) {
+            return (int) $product->ID;
+        }
+    }
+
+    return 0;
+};
+$onSale = $pick(function ($product) { return ProductRenderer::hasSalePrice($product); });
+$notOnSale = $pick(function ($product) { return !ProductRenderer::hasSalePrice($product); });
+$inStock = $pick(function ($product) { return $product->stockAllowsSale(); });
+$outOfStock = $pick(function ($product) { return !$product->stockAllowsSale(); });
+if ($onSale && $notOnSale) {
+    $both = ['product_ids' => $ids([$notOnSale, $onSale])];
+    $test->same(fceCards(fceHandPickedHtml($both + ['on_sale' => 'yes'])), [$onSale], 'On sale shows only the picks on sale');
+    $test->same(fceCards(fceHandPickedHtml($both + ['on_sale' => ''])), [$notOnSale, $onSale], 'On sale off shows every pick');
+    $test->same(trim(fceHandPickedHtml(['product_ids' => $ids([$notOnSale]), 'on_sale' => 'yes'])), '', 'no pick on sale: nothing on the page');
+    $filtered = HandPickedProductsWidget::buildHtml(['product_ids' => $ids([$notOnSale]), 'on_sale' => 'yes']);
+    $test->same([$filtered['status'], $filtered['message'] ?? ''], ['placeholder', 'None of the picked products match the filters.'], 'the editor says when the filters hide every pick');
+} else {
+    echo "  (on sale skipped: the store needs a product on sale and one not)\n";
+}
+if ($inStock && $outOfStock) {
+    $both = ['product_ids' => $ids([$inStock, $outOfStock])];
+    $test->same(fceCards(fceHandPickedHtml($both + ['stock_status' => ['out-of-stock']])), [$outOfStock], 'Out of stock shows only the sold-out picks');
+    $test->same(fceCards(fceHandPickedHtml($both + ['stock_status' => ['in-stock']])), [$inStock], 'In stock shows only the picks for sale');
+    $test->same(fceCards(fceHandPickedHtml($both + ['stock_status' => ['in-stock', 'out-of-stock']])), [$inStock, $outOfStock], 'both statuses: every pick');
+    $test->same(fceCards(fceHandPickedHtml($both + ['stock_status' => []])), [$inStock, $outOfStock], 'no status: every pick');
+    $test->same(fceCards(fceHandPickedHtml($both + ['stock_status' => ['made-up']])), [$inStock, $outOfStock], 'a status core does not know filters nothing');
+} else {
+    echo "  (stock status skipped: the store needs a product in stock and one out of stock)\n";
+}
+
 // The editor script keeps the notes in step with the widths.
 $editorScripts = function () {
     global $wp_scripts;
@@ -161,7 +203,7 @@ if ($draft) {
     $test->check($gone['status'] === 'placeholder' && $gone['message'] !== $empty['message'], 'the editor has its own note when no pick is published');
 }
 
-// Elementor must not cache the cards: prices, stock and later the filters change without an edit.
+// Elementor must not cache the cards: prices and stock, and so what the filters keep, change without an edit.
 $dynamic = new ReflectionMethod(HandPickedProductsWidget::class, 'is_dynamic_content');
 $dynamic->setAccessible(true);
 $test->same($widget ? $dynamic->invoke($widget) : null, true, 'the widget is not cached by Elementor');
