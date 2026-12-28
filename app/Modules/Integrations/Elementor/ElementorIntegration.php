@@ -264,7 +264,8 @@ class ElementorIntegration
         $clientId = Arr::get($args, 'client_id', '');
 
         $cardElements = get_transient('fc_el_collection_' . $clientId);
-        if (!$cardElements) {
+        // An empty list is a saved design too; only a missing one falls back.
+        if (!is_array($cardElements)) {
             return $view;
         }
 
