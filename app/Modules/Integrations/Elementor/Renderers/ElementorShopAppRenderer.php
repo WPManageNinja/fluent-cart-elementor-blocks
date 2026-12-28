@@ -30,7 +30,7 @@ class ElementorShopAppRenderer extends ShopAppRenderer
         $this->shopLayout = Arr::get($config, 'shop_layout', []);
 
         // Layout cards page through core's own AJAX render, so the card elements cache is not needed.
-        if ($this->clientId && !empty($this->cardElements) && !Arr::get($config, 'card_layout', '')) {
+        if ($this->clientId && !Arr::get($config, 'card_layout', '')) {
             set_transient(
                 'fc_el_collection_' . $this->clientId,
                 $this->cardElements,
