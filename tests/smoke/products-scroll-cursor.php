@@ -19,13 +19,7 @@ $clientId = 'fcepsc' . substr(md5((string) microtime(true)), 0, 6);
 // Page 1 caches what the AJAX batches need, as the widget does on every render.
 new ElementorShopAppRenderer([], ['card_elements' => [['_id' => 'ti1', 'element_type' => 'title']], 'client_id' => $clientId]);
 
-$ids = [];
-$cursor = '';
-$total = 0;
-$perPage = 9;
-$batches = 0;
-
-do {
+$loadBatch = function ($perPage, $cursor = '') use ($clientId) {
     $request = new WP_REST_Request('GET', '/fluent-cart/v2/public/product-views');
     $request->set_query_params(array_filter([
         'template_provider' => 'elementor',
@@ -37,9 +31,19 @@ do {
     // Core reads the request from the superglobals, which rest_do_request leaves alone.
     $_GET = $_REQUEST = $request->get_query_params();
 
-    $data = rest_do_request($request)->get_data();
-    $views = (string) ($data['products']['views'] ?? '');
-    $total = (int) ($data['products']['total'] ?? 0);
+    return rest_do_request($request)->get_data()['products'] ?? [];
+};
+
+$total = (int) ($loadBatch(1)['total'] ?? 0);
+// A third of the products, so any store with two or more has a second batch.
+$perPage = max(1, intdiv($total, 3));
+
+$ids = [];
+$cursor = '';
+$batches = 0;
+
+do {
+    $views = (string) ($loadBatch($perPage, $cursor)['views'] ?? '');
 
     preg_match_all('/data-product-id="(\d+)"/', $views, $found);
     $ids = array_merge($ids, $found[1]);
@@ -48,7 +52,7 @@ do {
     $batches++;
 } while ($cursor !== '' && $batches <= $total);
 
-$test->check($total > $perPage, "the store has more than one batch of products ({$total})");
+$test->check($total > $perPage, "the store has at least two products to page through ({$total})");
 $test->same(count($ids), $total, 'the batches hold as many cards as there are products');
 $test->same(count(array_unique($ids)), $total, 'no product is repeated or missed');
 $test->same($cursor, '', 'the last batch has no cursor, so scrolling ends');
