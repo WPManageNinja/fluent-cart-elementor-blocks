@@ -8,6 +8,7 @@ use FluentCart\App\Models\Product;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCart\App\Services\Renderer\ProductCardLayoutPresets;
 use FluentCart\App\Services\Renderer\ProductCardRender;
+use FluentCart\App\Services\Renderer\ProductRenderer;
 use FluentCart\App\Services\Renderer\RenderHelper;
 use FluentCart\App\Services\Renderer\ShopAppRenderer;
 use FluentCart\Framework\Pagination\CursorPaginator;
@@ -221,13 +222,20 @@ class ElementorShopAppRenderer extends ShopAppRenderer
      */
     private function renderProductGrid()
     {
+        // Also on the first card, but an empty first load has no card.
+        $hasOwnCards = $this->clientId && !Arr::get($this->config, 'card_layout', '');
         ?>
         <div class="fct-products-container grid-columns-<?php echo esc_attr($this->productBoxGridSize); ?>"
             data-fluent-cart-shop-app-product-list role="list"
+            <?php if ($hasOwnCards) : ?>
+            data-template-provider="elementor" data-fluent-client-id="<?php echo esc_attr($this->clientId); ?>"
+            <?php endif; ?>
             aria-label="<?php esc_attr_e('Product list', 'fluent-cart-elementor-blocks'); ?>">
             <?php
             if ($this->products->count() !== 0) {
                 $this->renderProduct();
+            } else {
+                ProductRenderer::renderNoProductFound();
             }
             ?>
         </div>
