@@ -6,6 +6,7 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor;
 use FluentCart\App\Helpers\Helper;
 use FluentCart\App\Services\Renderer\MiniCartRenderer;
 use FluentCart\App\Services\Renderer\ProductCardRender;
+use FluentCart\Framework\Pagination\CursorPaginator;
 use FluentCart\Framework\Support\Arr;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductSelectControl;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
@@ -283,6 +284,13 @@ class ElementorIntegration
         // Page 1 staggers its cards when the widget's Masonry is on; its later pages do the same.
         $cardClass = get_transient('fc_el_masonry_' . $clientId) ? 'fct-product-card fct-card-masonry' : 'fct-product-card';
 
+        // Infinite scroll reads the next cursor off the first card and stops without it.
+        $cursor = '';
+        if ($products instanceof CursorPaginator) {
+            $query = wp_parse_args(wp_parse_url((string) $products->nextPageUrl(), PHP_URL_QUERY));
+            $cursor = Arr::get($query, 'cursor', '');
+        }
+
         ob_start();
         $isFirst = true;
 
@@ -291,12 +299,16 @@ class ElementorIntegration
             $cardRender = new ProductCardRender($product, []);
 
             $providerAttr = '';
+            $cursorData = '';
             if ($isFirst) {
                 $providerAttr = 'data-template-provider="elementor" data-fluent-client-id="' . esc_attr($clientId) . '"';
+                if ($cursor) {
+                    $cursorData = 'data-fluent-cart-cursor="' . esc_attr($cursor) . '"';
+                }
                 $isFirst = false;
             }
             ?>
-            <article data-fluent-cart-shop-app-single-product data-fct-product-card="" class="<?php echo esc_attr($cardClass); ?>" <?php echo $providerAttr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> aria-label="<?php echo esc_attr(sprintf(
+            <article data-fluent-cart-shop-app-single-product data-fct-product-card="" class="<?php echo esc_attr($cardClass); ?>" <?php echo $providerAttr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php echo $cursorData; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> aria-label="<?php echo esc_attr(sprintf(
                     /* translators: %s: product name. */
                     __('%s product card', 'fluent-cart-elementor-blocks'),
                     $product->post_title
