@@ -11,6 +11,7 @@ use Elementor\Group_Control_Background;
 use Elementor\Repeater;
 use FluentCart\App\App;
 use FluentCart\App\Models\Cart;
+use FluentCart\App\Services\Renderer\CheckoutFieldsSchema;
 use FluentCart\App\Services\Renderer\CheckoutRenderer;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
@@ -1984,9 +1985,67 @@ class CheckoutWidget extends Widget_Base
 
     private function normalizeCheckoutSettings(array $settings): array
     {
-        $settings['form_elements'] = $this->normalizeFormElements($settings['form_elements'] ?? []);
+        $settings['form_elements'] = $this->orderFormSections($this->normalizeFormElements($settings['form_elements'] ?? []));
 
         return $settings;
+    }
+
+    /**
+     * Puts the form sections and the store's custom checkout fields in the store's saved order, as core's
+     * CheckoutRenderer::renderFormSections() does. The other elements keep their place.
+     */
+    private function orderFormSections(array $formElements): array
+    {
+        // Older core has no custom checkout fields and no saved order.
+        if (!method_exists(CheckoutRenderer::class, 'renderCustomFields')) {
+            return $formElements;
+        }
+
+        $sections = [
+            'basic_info'       => ['name_fields', 'create_account'],
+            'business_details' => ['business_details'],
+            'address'          => ['address_fields', 'shipping_methods'],
+            'agree_terms'      => ['agree_terms'],
+        ];
+        $sectionTypes = array_merge(...array_values($sections));
+        $byType = [];
+        $others = [];
+        $insertAt = null;
+
+        foreach ($formElements as $element) {
+            if (($element['element_visibility'] ?? 'yes') !== 'yes') {
+                continue;
+            }
+            $type = $element['element_type'] ?? '';
+            if (in_array($type, $sectionTypes, true)) {
+                $insertAt = $insertAt ?? count($others);
+                $byType[$type][] = $element;
+                continue;
+            }
+            if (in_array($type, ['payment_methods', 'submit_button'], true)) {
+                // The sections come before the payment methods, also when the page has them after it.
+                $insertAt = $insertAt ?? count($others);
+            }
+            $others[] = $element;
+        }
+
+        $ordered = [];
+        foreach (CheckoutFieldsSchema::getSectionOrder() as $section) {
+            if ($section === 'basic_info' && isset($byType['name_fields'])) {
+                $byType['name_fields'][0]['with_custom_fields'] = true;
+            } elseif ($section === 'basic_info' || !isset($sections[$section])) {
+                // The contact fields can be required, so they print without the name element too.
+                $ordered[] = ['element_type' => 'custom_fields', 'section' => $section];
+            }
+            foreach ($sections[$section] ?? [] as $type) {
+                $ordered = array_merge($ordered, $byType[$type] ?? []);
+            }
+        }
+        $ordered[] = ['element_type' => 'custom_fields', 'section' => ''];
+
+        array_splice($others, $insertAt ?? count($others), 0, $ordered);
+
+        return $others;
     }
 
     private function normalizeFormElements($formElements): array
