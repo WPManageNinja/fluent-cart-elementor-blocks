@@ -85,9 +85,8 @@ foreach ($pages as $label => $page) {
         $test->same(strpos($html, 'class="fct_line_items"') !== false, $page[1], "{$layout}, {$label}: editor preview line items " . ($page[1] ? 'shown' : 'hidden'));
     }
 }
-preg_match_all('~<span class="fct_summary_label">(.*?)</span>|Have a Coupon~', $previewRows[0] ?? '', $labels);
-$test->same(array_map(function ($label) {
-    return trim(strip_tags($label));
-}, $labels[0]), ['Subtotal', 'Shipping', 'Have a Coupon', 'Tax', 'Discount', 'Total'], "the editor preview uses core's order");
+// Classes and sample amounts, because the labels are translated.
+preg_match_all('~fct_coupon_row|<span class="fct_summary_value">(.*?)</span>~', $previewRows[0] ?? '', $found);
+$test->same(array_map('strip_tags', $found[0]), ['$109.97', '$5.99', 'fct_coupon_row', '$9.00', '-$10.00', '$114.96'], "the editor preview uses core's order");
 
 $test->finish();
