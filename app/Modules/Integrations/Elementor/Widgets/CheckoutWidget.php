@@ -590,6 +590,8 @@ class CheckoutWidget extends Widget_Base
                         'type'        => Controls_Manager::REPEATER,
                         'fields'      => $repeater->get_controls(),
                         'default'     => [
+                                // No total rows on purpose: core prints them, so listing them here would do nothing.
+                                // A version before this change shows no totals on page load for a list saved without them.
                                 ['element_type' => 'order_summary', 'element_visibility' => 'yes'],
                                 ['element_type' => 'order_bump', 'element_visibility' => 'yes'],
                         ],
