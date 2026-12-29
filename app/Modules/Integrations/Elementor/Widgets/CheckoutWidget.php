@@ -558,14 +558,15 @@ class CheckoutWidget extends Widget_Base
                         'default' => 'order_summary',
                         'options' => [
                                 'order_summary'   => esc_html__('Order Summary (Items)', 'fluent-cart-elementor-blocks'),
-                                'subtotal'        => esc_html__('Subtotal', 'fluent-cart-elementor-blocks'),
-                                'shipping'        => esc_html__('Shipping', 'fluent-cart-elementor-blocks'),
-                                'coupon'          => esc_html__('Coupon Field', 'fluent-cart-elementor-blocks'),
-                                'manual_discount' => esc_html__('Manual Discount', 'fluent-cart-elementor-blocks'),
-                                'tax'             => esc_html__('Tax', 'fluent-cart-elementor-blocks'),
-                                'shipping_tax'    => esc_html__('Shipping Tax', 'fluent-cart-elementor-blocks'),
-                                'total'           => esc_html__('Total', 'fluent-cart-elementor-blocks'),
                                 'order_bump'      => esc_html__('Order Bump (Pro)', 'fluent-cart-elementor-blocks'),
+                                // Core prints these rows. Pages saved before still list them, and the editor needs a name.
+                                'subtotal'        => esc_html__('Subtotal (automatic)', 'fluent-cart-elementor-blocks'),
+                                'shipping'        => esc_html__('Shipping (automatic)', 'fluent-cart-elementor-blocks'),
+                                'coupon'          => esc_html__('Coupon (automatic)', 'fluent-cart-elementor-blocks'),
+                                'manual_discount' => esc_html__('Manual Discount (automatic)', 'fluent-cart-elementor-blocks'),
+                                'tax'             => esc_html__('Tax (automatic)', 'fluent-cart-elementor-blocks'),
+                                'shipping_tax'    => esc_html__('Shipping Tax (automatic)', 'fluent-cart-elementor-blocks'),
+                                'total'           => esc_html__('Total (automatic)', 'fluent-cart-elementor-blocks'),
                         ],
                 ]
         );
@@ -582,34 +583,6 @@ class CheckoutWidget extends Widget_Base
                 ]
         );
 
-        // Coupon specific controls
-        $repeater->add_control(
-                'coupon_collapsible',
-                [
-                        'label'        => esc_html__('Collapsible', 'fluent-cart-elementor-blocks'),
-                        'type'         => Controls_Manager::SWITCHER,
-                        'label_on'     => esc_html__('Yes', 'fluent-cart-elementor-blocks'),
-                        'label_off'    => esc_html__('No', 'fluent-cart-elementor-blocks'),
-                        'return_value' => 'yes',
-                        'default'      => 'yes',
-                        'condition'    => [
-                                'element_type' => 'coupon',
-                        ],
-                ]
-        );
-
-        $repeater->add_control(
-                'coupon_label',
-                [
-                        'label'     => esc_html__('Coupon Label', 'fluent-cart-elementor-blocks'),
-                        'type'      => Controls_Manager::TEXT,
-                        'default'   => esc_html__('Have a Coupon?', 'fluent-cart-elementor-blocks'),
-                        'condition' => [
-                                'element_type' => 'coupon',
-                        ],
-                ]
-        );
-
         $this->add_control(
                 'summary_elements',
                 [
@@ -618,16 +591,9 @@ class CheckoutWidget extends Widget_Base
                         'fields'      => $repeater->get_controls(),
                         'default'     => [
                                 ['element_type' => 'order_summary', 'element_visibility' => 'yes'],
-                                ['element_type' => 'subtotal', 'element_visibility' => 'yes'],
-                                ['element_type' => 'shipping', 'element_visibility' => 'yes'],
-                                ['element_type' => 'coupon', 'element_visibility' => 'yes', 'coupon_collapsible' => 'yes'],
-                                ['element_type' => 'manual_discount', 'element_visibility' => 'yes'],
-                                ['element_type' => 'tax', 'element_visibility' => 'yes'],
-                                ['element_type' => 'shipping_tax', 'element_visibility' => 'yes'],
-                                ['element_type' => 'total', 'element_visibility' => 'yes'],
                                 ['element_type' => 'order_bump', 'element_visibility' => 'yes'],
                         ],
-                        'title_field' => '{{{ {"order_summary":"Order Summary","subtotal":"Subtotal","shipping":"Shipping","coupon":"Coupon","manual_discount":"Manual Discount","tax":"Tax","shipping_tax":"Shipping Tax","total":"Total","order_bump":"Order Bump"}[element_type] || element_type }}}',
+                        'title_field' => '{{{ {"order_summary":"Order Summary","order_bump":"Order Bump","subtotal":"Subtotal (automatic)","shipping":"Shipping (automatic)","coupon":"Coupon (automatic)","manual_discount":"Manual Discount (automatic)","tax":"Tax (automatic)","shipping_tax":"Shipping Tax (automatic)","total":"Total (automatic)"}[element_type] || element_type }}}',
                 ]
         );
 

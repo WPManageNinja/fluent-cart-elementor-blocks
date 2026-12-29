@@ -444,33 +444,15 @@ class DummyCheckoutRenderer
      */
     protected function renderSummaryContent(array $summaryElements): void
     {
-        $footerElements = [];
-
         foreach ($summaryElements as $element) {
-            $type = $element['element_type'] ?? '';
             $visible = ($element['element_visibility'] ?? 'yes') === 'yes';
 
-            if (!$visible) {
-                continue;
-            }
-
-            if (in_array($type, ['subtotal', 'shipping', 'coupon', 'manual_discount', 'tax', 'shipping_tax', 'total'])) {
-                $footerElements[] = $element;
-                continue;
-            }
-
-            if ($type === 'order_summary') {
+            if ($visible && ($element['element_type'] ?? '') === 'order_summary') {
                 $this->renderOrderSummaryItems();
             }
-
-//            if ($type === 'order_bump') {
-//                $this->renderOrderBump();
-//            }
         }
 
-        if (!empty($footerElements)) {
-            $this->renderSummaryFooter($footerElements);
-        }
+        $this->renderSummaryFooter();
     }
 
     /**
@@ -533,85 +515,38 @@ class DummyCheckoutRenderer
     }
 
     /**
-     * Render summary footer
+     * Render sample total rows, in the order core prints them
      */
-    protected function renderSummaryFooter(array $footerElements): void
+    protected function renderSummaryFooter(): void
     {
         ?>
         <div class="fct_summary_items">
             <ul class="fct_summary_items_list">
-                <?php
-                foreach ($footerElements as $element) {
-                    $type = $element['element_type'] ?? '';
-
-                    switch ($type) {
-                        case 'subtotal':
-                            ?>
-                            <li class="fct_summary_item">
-                                <span class="fct_summary_label"><?php esc_html_e('Subtotal', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">$109.97</span>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'shipping':
-                            ?>
-                            <li class="fct_summary_item">
-                                <span class="fct_summary_label"><?php esc_html_e('Shipping', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">$5.99</span>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'coupon':
-                            $couponLabel = $element['coupon_label'] ?? __('Have a Coupon?', 'fluent-cart-elementor-blocks');
-                            ?>
-                            <li class="fct_summary_item fct_coupon_row">
-                                <div class="fct_coupon_toggle_wrap">
-                                    <a href="#" class="fct_coupon_toggle" onclick="return false;"><?php echo esc_html($couponLabel); ?></a>
-                                </div>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'manual_discount':
-                            ?>
-                            <li class="fct_summary_item fct_discount_row">
-                                <span class="fct_summary_label"><?php esc_html_e('Discount', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">-$10.00</span>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'tax':
-                            ?>
-                            <li class="fct_summary_item fct_tax_row">
-                                <span class="fct_summary_label"><?php esc_html_e('Tax', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">$8.50</span>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'shipping_tax':
-                            ?>
-                            <li class="fct_summary_item fct_shipping_tax_row">
-                                <span class="fct_summary_label"><?php esc_html_e('Shipping Tax', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">$0.50</span>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'total':
-                            ?>
-                            <li class="fct_summary_item fct_summary_items_total">
-                                <span class="fct_summary_label"><?php esc_html_e('Total', 'fluent-cart-elementor-blocks'); ?></span>
-                                <span class="fct_summary_value">$114.96</span>
-                            </li>
-                            <?php
-                            break;
-                    }
-                }
-                ?>
+                <li class="fct_summary_item">
+                    <span class="fct_summary_label"><?php esc_html_e('Subtotal', 'fluent-cart-elementor-blocks'); ?></span>
+                    <span class="fct_summary_value">$109.97</span>
+                </li>
+                <li class="fct_summary_item">
+                    <span class="fct_summary_label"><?php esc_html_e('Shipping', 'fluent-cart-elementor-blocks'); ?></span>
+                    <span class="fct_summary_value">$5.99</span>
+                </li>
+                <li class="fct_summary_item fct_coupon_row">
+                    <div class="fct_coupon_toggle_wrap">
+                        <a href="#" class="fct_coupon_toggle" onclick="return false;"><?php esc_html_e('Have a Coupon?', 'fluent-cart-elementor-blocks'); ?></a>
+                    </div>
+                </li>
+                <li class="fct_summary_item fct_tax_row">
+                    <span class="fct_summary_label"><?php esc_html_e('Tax', 'fluent-cart-elementor-blocks'); ?></span>
+                    <span class="fct_summary_value">$9.00</span>
+                </li>
+                <li class="fct_summary_item fct_discount_row">
+                    <span class="fct_summary_label"><?php esc_html_e('Discount', 'fluent-cart-elementor-blocks'); ?></span>
+                    <span class="fct_summary_value">-$10.00</span>
+                </li>
+                <li class="fct_summary_item fct_summary_items_total">
+                    <span class="fct_summary_label"><?php esc_html_e('Total', 'fluent-cart-elementor-blocks'); ?></span>
+                    <span class="fct_summary_value">$114.96</span>
+                </li>
             </ul>
         </div>
         <?php

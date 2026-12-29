@@ -4,7 +4,6 @@ namespace FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Renderers
 
 use FluentCart\App\App;
 use FluentCart\App\Helpers\CartHelper;
-use FluentCart\App\Modules\Tax\TaxModule;
 use FluentCart\App\Services\Renderer\CartRenderer;
 use FluentCart\App\Services\Renderer\CartSummaryRender;
 use FluentCart\App\Services\Renderer\CheckoutRenderer;
@@ -397,24 +396,11 @@ class ElementorCheckoutRenderer
      */
     protected function renderSummaryContent(array $summaryElements): void
     {
-        $footerElements = [];
-
         foreach ($summaryElements as $element) {
-            $type = $element['element_type'] ?? '';
             $visible = ($element['element_visibility'] ?? 'yes') === 'yes';
 
-            if (!$visible) {
-                continue;
-            }
-
-            // These go in the footer list
-            if (in_array($type, ['subtotal', 'shipping', 'coupon', 'manual_discount', 'tax', 'shipping_tax', 'total'])) {
-                $footerElements[] = $element;
-                continue;
-            }
-
-            // Order summary (cart items)
-            if ($type === 'order_summary') {
+            // Older pages can also hold single total rows; core prints all of those below.
+            if ($visible && ($element['element_type'] ?? '') === 'order_summary') {
                 ?>
                 <div class="fct_items_wrapper" data-fluent-cart-checkout-item-wrapper>
                     <?php $this->summaryRenderer->renderItemsLists(); ?>
@@ -423,64 +409,7 @@ class ElementorCheckoutRenderer
             }
         }
 
-        // Render footer elements
-        if (!empty($footerElements)) {
-            $this->renderSummaryFooter($footerElements);
-        }
-    }
-
-    /**
-     * Render summary footer
-     */
-    protected function renderSummaryFooter(array $footerElements): void
-    {
-        ?>
-        <div class="fct_summary_items">
-            <ul class="fct_summary_items_list">
-                <?php
-                foreach ($footerElements as $element) {
-                    $type = $element['element_type'] ?? '';
-
-                    switch ($type) {
-                        case 'subtotal':
-                            $this->summaryRenderer->renderSubtotal();
-                            break;
-
-                        case 'shipping':
-                            $atts = 'class="' . ($this->cart->getShippingTotal() === 0 ? 'shipping-charge-hidden' : '') . '" data-fluent-cart-checkout-shipping-amount-wrapper';
-                            $this->summaryRenderer->renderShipping($atts);
-                            break;
-
-                        case 'coupon':
-                            ?>
-                            <li data-fluent-cart-checkout-page-applied-coupon>
-                                <?php $this->summaryRenderer->showCouponField(); ?>
-                            </li>
-                            <?php
-                            break;
-
-                        case 'manual_discount':
-                            $this->summaryRenderer->showManualDiscount();
-                            break;
-
-                        case 'tax':
-                            (new TaxModule())->renderTaxRow($this->cart);
-                            break;
-
-                        case 'shipping_tax':
-                            (new TaxModule())->renderShippingTaxRow($this->cart);
-                            break;
-
-                        case 'total':
-                            $atts = 'class="fct_summary_items_total" data-fluent-cart-checkout-page-current-total';
-                            $this->summaryRenderer->renderTotal($atts);
-                            break;
-                    }
-                }
-                ?>
-            </ul>
-        </div>
-        <?php
+        $this->summaryRenderer->renderItemsFooter();
     }
 
     /**
