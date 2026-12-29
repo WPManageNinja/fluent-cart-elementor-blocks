@@ -1985,83 +1985,67 @@ class CheckoutWidget extends Widget_Base
 
     private function normalizeCheckoutSettings(array $settings): array
     {
-        $settings['form_elements'] = $this->addCustomFields($this->normalizeFormElements($settings['form_elements'] ?? []));
+        $settings['form_elements'] = $this->orderFormSections($this->normalizeFormElements($settings['form_elements'] ?? []));
 
         return $settings;
     }
 
     /**
-     * Adds the store's custom checkout fields. Each custom card goes right after the built-in card it follows
-     * in the store's saved order; fields without a card go last, before the payment methods.
+     * Puts the form sections and the store's custom checkout fields in the store's saved order, as core's
+     * CheckoutRenderer::renderFormSections() does. The other elements keep their place.
      */
-    private function addCustomFields(array $formElements): array
+    private function orderFormSections(array $formElements): array
     {
-        // Older core has no custom checkout fields.
+        // Older core has no custom checkout fields and no saved order.
         if (!method_exists(CheckoutRenderer::class, 'renderCustomFields')) {
             return $formElements;
         }
 
-        $formElements = array_values(array_filter($formElements, function ($element) {
-            return ($element['element_visibility'] ?? 'yes') === 'yes';
-        }));
-        $positions = [];
-        foreach ($formElements as $index => $element) {
-            $positions += [$element['element_type'] ?? '' => $index];
-        }
+        $sections = [
+            'basic_info'       => ['name_fields', 'create_account'],
+            'business_details' => ['business_details'],
+            'address'          => ['address_fields', 'shipping_methods'],
+            'agree_terms'      => ['agree_terms'],
+        ];
+        $sectionTypes = array_merge(...array_values($sections));
+        $byType = [];
+        $others = [];
+        $insertAt = null;
 
-        // No business_details: the widget has it near the end, so a card that follows it would move down too.
-        $builtIns = ['basic_info' => 'name_fields', 'address' => 'address_fields', 'agree_terms' => 'agree_terms'];
-        $before = [];
-        $after = [];
-        $waiting = [];
-        $anchor = null;
-
-        foreach (CheckoutFieldsSchema::getSectionOrder() as $section) {
-            if (isset($builtIns[$section], $positions[$builtIns[$section]])) {
-                $anchor = $positions[$builtIns[$section]];
-                $before[$anchor] = $waiting;
-                $waiting = [];
-            } elseif (in_array($section, CheckoutFieldsSchema::defaultSectionOrder(), true)) {
+        foreach ($formElements as $element) {
+            if (($element['element_visibility'] ?? 'yes') !== 'yes') {
                 continue;
-            } elseif ($anchor === null) {
-                $waiting[] = $section;
-            } else {
-                $after[$anchor][] = $section;
             }
+            $type = $element['element_type'] ?? '';
+            if (in_array($type, $sectionTypes, true)) {
+                $insertAt = $insertAt ?? count($others);
+                $byType[$type][] = $element;
+                continue;
+            }
+            if (in_array($type, ['payment_methods', 'submit_button'], true)) {
+                // The sections come before the payment methods, also when the page has them after it.
+                $insertAt = $insertAt ?? count($others);
+            }
+            $others[] = $element;
         }
 
-        // As in core, "Create an account?" stays with the contact fields, before the cards that follow them.
-        $name = $positions['name_fields'] ?? null;
-        if ($name !== null && isset($after[$name]) && ($formElements[$name + 1]['element_type'] ?? '') === 'create_account') {
-            $after[$name + 1] = $after[$name];
-            unset($after[$name]);
-        }
-
-        if (isset($positions['name_fields'])) {
-            $formElements[$positions['name_fields']]['with_custom_fields'] = true;
-        } else {
-            // The contact fields can be required, so they print without the name element too.
-            $waiting[] = 'basic_info';
-        }
-        $waiting[] = '';
-
-        $last = $positions['payment_methods'] ?? $positions['submit_button'] ?? count($formElements);
-        $before[$last] = array_merge($before[$last] ?? [], $waiting);
-
-        $result = [];
-        for ($index = 0; $index <= count($formElements); $index++) {
-            foreach ($before[$index] ?? [] as $section) {
-                $result[] = ['element_type' => 'custom_fields', 'section' => $section];
+        $ordered = [];
+        foreach (CheckoutFieldsSchema::getSectionOrder() as $section) {
+            if ($section === 'basic_info' && isset($byType['name_fields'])) {
+                $byType['name_fields'][0]['with_custom_fields'] = true;
+            } elseif ($section === 'basic_info' || !isset($sections[$section])) {
+                // The contact fields can be required, so they print without the name element too.
+                $ordered[] = ['element_type' => 'custom_fields', 'section' => $section];
             }
-            if (isset($formElements[$index])) {
-                $result[] = $formElements[$index];
-            }
-            foreach ($after[$index] ?? [] as $section) {
-                $result[] = ['element_type' => 'custom_fields', 'section' => $section];
+            foreach ($sections[$section] ?? [] as $type) {
+                $ordered = array_merge($ordered, $byType[$type] ?? []);
             }
         }
+        $ordered[] = ['element_type' => 'custom_fields', 'section' => ''];
 
-        return $result;
+        array_splice($others, $insertAt ?? count($others), 0, $ordered);
+
+        return $others;
     }
 
     private function normalizeFormElements($formElements): array
