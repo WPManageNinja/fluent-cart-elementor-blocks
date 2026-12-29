@@ -110,7 +110,12 @@ class ElementorShopAppRenderer extends ShopAppRenderer
             'data-order-type' => $this->order_type,
             'data-live-filter' => $this->liveFilter,
             'data-paginator' => $this->paginator,
-            'data-default-filters' => wp_json_encode($this->defaultFilters),
+            // Holds values from the URL. esc_attr() leaves brackets, which WordPress would read as a shortcode.
+            'data-default-filters' => str_replace(
+                ['[', ']', '&#91;', '&#93;'],
+                ['&#x5B;', '&#x5D;', '&#x5B;', '&#x5D;'],
+                (string) wp_json_encode($this->defaultFilters)
+            ),
         ];
         // As core's Products block: Paginator.js sends these back so AJAX pages keep the layout.
         if (Arr::get($this->config, 'card_layout', '')) {

@@ -153,7 +153,9 @@ class ElementorCheckoutRenderer
     {
         global $wp;
         $current_url = home_url(add_query_arg([], $wp->request));
-        $current_url = add_query_arg($_GET, $current_url);
+        // RFC 3986 encodes brackets, which WordPress would read as a shortcode.
+        $query = http_build_query(wp_unslash($_GET), '', '&', PHP_QUERY_RFC3986); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $current_url .= $query ? '?' . $query : '';
 
         $formAttributes = [
             'method'                                       => 'POST',
