@@ -242,7 +242,11 @@ class ElementorCheckoutRenderer
 
         switch ($type) {
             case 'name_fields':
-                $this->checkoutRenderer->renderNameFields();
+                $this->checkoutRenderer->renderNameFields(!empty($element['with_custom_fields']));
+                break;
+
+            case 'custom_fields':
+                $this->checkoutRenderer->renderCustomFields($element['section']);
                 break;
 
             case 'create_account':

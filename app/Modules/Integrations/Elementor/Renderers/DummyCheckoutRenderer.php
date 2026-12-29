@@ -168,7 +168,11 @@ class DummyCheckoutRenderer
 
         switch ($type) {
             case 'name_fields':
-                $this->renderNameFields($customHeading);
+                (new CheckoutRenderer($this->cart))->renderNameFields(!empty($element['with_custom_fields']));
+                break;
+
+            case 'custom_fields':
+                (new CheckoutRenderer($this->cart))->renderCustomFields($element['section']);
                 break;
 
             case 'create_account':
@@ -203,14 +207,6 @@ class DummyCheckoutRenderer
                 $this->renderSubmitButton();
                 break;
         }
-    }
-
-    /**
-     * Render name fields
-     */
-    protected function renderNameFields(string $customHeading = ''): void
-    {
-        (new CheckoutRenderer($this->cart))->renderNameFields();
     }
 
     /**

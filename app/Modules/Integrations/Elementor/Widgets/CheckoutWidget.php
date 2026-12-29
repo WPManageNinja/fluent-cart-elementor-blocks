@@ -11,6 +11,7 @@ use Elementor\Group_Control_Background;
 use Elementor\Repeater;
 use FluentCart\App\App;
 use FluentCart\App\Models\Cart;
+use FluentCart\App\Services\Renderer\CheckoutFieldsSchema;
 use FluentCart\App\Services\Renderer\CheckoutRenderer;
 use FluentCart\App\Modules\Templating\AssetLoader;
 use FluentCartElementorBlocks\App\Modules\Integrations\Elementor\Controls\ProductVariationSelectControl;
@@ -1984,9 +1985,83 @@ class CheckoutWidget extends Widget_Base
 
     private function normalizeCheckoutSettings(array $settings): array
     {
-        $settings['form_elements'] = $this->normalizeFormElements($settings['form_elements'] ?? []);
+        $settings['form_elements'] = $this->addCustomFields($this->normalizeFormElements($settings['form_elements'] ?? []));
 
         return $settings;
+    }
+
+    /**
+     * Adds the store's custom checkout fields. Each custom card goes right after the built-in card it follows
+     * in the store's saved order; fields without a card go last, before the payment methods.
+     */
+    private function addCustomFields(array $formElements): array
+    {
+        // Older core has no custom checkout fields.
+        if (!method_exists(CheckoutRenderer::class, 'renderCustomFields')) {
+            return $formElements;
+        }
+
+        $formElements = array_values(array_filter($formElements, function ($element) {
+            return ($element['element_visibility'] ?? 'yes') === 'yes';
+        }));
+        $positions = [];
+        foreach ($formElements as $index => $element) {
+            $positions += [$element['element_type'] ?? '' => $index];
+        }
+
+        // No business_details: the widget has it near the end, so a card that follows it would move down too.
+        $builtIns = ['basic_info' => 'name_fields', 'address' => 'address_fields', 'agree_terms' => 'agree_terms'];
+        $before = [];
+        $after = [];
+        $waiting = [];
+        $anchor = null;
+
+        foreach (CheckoutFieldsSchema::getSectionOrder() as $section) {
+            if (isset($builtIns[$section], $positions[$builtIns[$section]])) {
+                $anchor = $positions[$builtIns[$section]];
+                $before[$anchor] = $waiting;
+                $waiting = [];
+            } elseif (in_array($section, CheckoutFieldsSchema::defaultSectionOrder(), true)) {
+                continue;
+            } elseif ($anchor === null) {
+                $waiting[] = $section;
+            } else {
+                $after[$anchor][] = $section;
+            }
+        }
+
+        // As in core, "Create an account?" stays with the contact fields, before the cards that follow them.
+        $name = $positions['name_fields'] ?? null;
+        if ($name !== null && isset($after[$name]) && ($formElements[$name + 1]['element_type'] ?? '') === 'create_account') {
+            $after[$name + 1] = $after[$name];
+            unset($after[$name]);
+        }
+
+        if (isset($positions['name_fields'])) {
+            $formElements[$positions['name_fields']]['with_custom_fields'] = true;
+        } else {
+            // The contact fields can be required, so they print without the name element too.
+            $waiting[] = 'basic_info';
+        }
+        $waiting[] = '';
+
+        $last = $positions['payment_methods'] ?? $positions['submit_button'] ?? count($formElements);
+        $before[$last] = array_merge($before[$last] ?? [], $waiting);
+
+        $result = [];
+        for ($index = 0; $index <= count($formElements); $index++) {
+            foreach ($before[$index] ?? [] as $section) {
+                $result[] = ['element_type' => 'custom_fields', 'section' => $section];
+            }
+            if (isset($formElements[$index])) {
+                $result[] = $formElements[$index];
+            }
+            foreach ($after[$index] ?? [] as $section) {
+                $result[] = ['element_type' => 'custom_fields', 'section' => $section];
+            }
+        }
+
+        return $result;
     }
 
     private function normalizeFormElements($formElements): array
