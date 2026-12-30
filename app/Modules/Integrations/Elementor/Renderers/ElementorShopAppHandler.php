@@ -105,7 +105,7 @@ class ElementorShopAppHandler extends ShopAppHandler
         // with the Divi module) — this is what makes the Product Category
         // template work as an archive template: it scopes the grid to the
         // current category/brand instead of listing the whole store.
-        $this->applyArchiveScope($ownerTerms, $filters);
+        $this->applyArchiveScope($ownerTerms, $filters, $customFilters);
 
         // Older cores ignore selected_taxonomy_filters, so they need one merged list.
         if (!method_exists(Taxonomy::class, 'withChildTerms')) {
@@ -135,7 +135,7 @@ class ElementorShopAppHandler extends ShopAppHandler
     }
 
     /**
-     * When the shop is rendered on a product category/brand archive (e.g. an
+     * When the shop is rendered on a product taxonomy archive (e.g. an
      * Elementor Theme Builder archive template for product-categories), scope
      * the grid to the queried term and hide that taxonomy's own sidebar filter.
      * Ports the Divi ShopApp module's applyArchiveScope so the Category (and
@@ -145,18 +145,20 @@ class ElementorShopAppHandler extends ShopAppHandler
      * main shop are untouched.
      *
      * @param array $ownerTerms  taxonomy slug => [term ids] (by ref)
-     * @param array $filters     sidebar filter config keyed by taxonomy (by ref)
+     * @param array $filters     filter labels and settings keyed by taxonomy (by ref)
+     * @param array|string $customFilters  the sidebar's filters; core draws its 'taxonomies' list (by ref)
      * @return void
      */
-    private function applyArchiveScope(array &$ownerTerms, array &$filters)
+    private function applyArchiveScope(array &$ownerTerms, array &$filters, &$customFilters)
     {
         if (!is_tax(get_object_taxonomies('fluent-products'))) {
             return;
         }
 
         $queried = get_queried_object();
-        if (!($queried instanceof \WP_Term)
-            || !in_array($queried->taxonomy, ['product-categories', 'product-brands'], true)) {
+        // Core's later pages know only getTaxonomies(), so another taxonomy would limit just the first page.
+        $taxonomies = array_merge(['product-categories', 'product-brands'], Taxonomy::getTaxonomies());
+        if (!($queried instanceof \WP_Term) || !in_array($queried->taxonomy, $taxonomies, true)) {
             return;
         }
 
@@ -165,9 +167,12 @@ class ElementorShopAppHandler extends ShopAppHandler
 
         // Hide the archive taxonomy's own filter — the archive already
         // constrains it, and picking a different term would AND with the
-        // archive scope and return nothing. Price / the other taxonomy still
+        // archive scope and return nothing. Price / the other taxonomies still
         // apply within the archive.
         unset($filters[$queried->taxonomy]);
+        if (!empty($customFilters['taxonomies'])) {
+            $customFilters['taxonomies'] = array_values(array_diff($customFilters['taxonomies'], [$queried->taxonomy]));
+        }
     }
 
     private function buildRendererConfig()

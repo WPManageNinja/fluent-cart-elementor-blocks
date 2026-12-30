@@ -58,6 +58,47 @@ $test->same(isset($defaultsOf($withUrl)['product-categories']), !$splitTerms, 't
 $test->check(strpos($clean, $label) !== false, 'the custom category label shows on a clean load');
 $test->check(strpos($withUrl, $label) !== false, 'the custom category label still shows with a category in the URL');
 
+// Any other product taxonomy's page lists only its own term's products, as core's archive does.
+register_taxonomy('fce-material', 'fluent-products', ['public' => true]);
+$GLOBALS['wp_query']->is_tax = true;
+$GLOBALS['wp_query']->queried_object = new WP_Term((object) ['term_id' => 987654321, 'taxonomy' => 'fce-material']);
+$test->same($defaultsOf($render([]))['fce-material'] ?? null, [987654321], 'a page of another product taxonomy is limited to its term');
+// Core's later pages drop a taxonomy shared with another post type, so the first page must not use it either.
+register_taxonomy('fce-material', ['fluent-products', 'post'], ['public' => true]);
+$test->check(!isset($defaultsOf($render([]))['fce-material']), 'a page of a taxonomy shared with posts is not limited on the first page only');
+$GLOBALS['wp_query']->init();
+unregister_taxonomy('fce-material');
+
+// A category or brand page hides its own filter and keeps the other one.
+$taxonomies = ['product-categories', 'product-brands'];
+$both = get_posts([
+    'post_type'   => 'fluent-products',
+    'numberposts' => 1,
+    'fields'      => 'ids',
+    'tax_query'   => array_map(function ($taxonomy) {
+        return ['taxonomy' => $taxonomy, 'operator' => 'EXISTS'];
+    }, $taxonomies),
+]);
+if ($both) {
+    $filtersOn = function ($taxonomy = '') use ($render, $taxonomies, $both) {
+        if ($taxonomy) {
+            $termId = wp_get_object_terms($both[0], $taxonomy, ['fields' => 'ids'])[0];
+            $GLOBALS['wp_query']->query(['post_type' => 'fluent-products', 'tax_query' => [['taxonomy' => $taxonomy, 'terms' => [$termId]]]]);
+        }
+        $html = $render([], ['enable_taxonomy_product_brands' => 'yes', 'default_filter_enabled' => 'yes', 'default_filter_allow_out_of_stock' => 'yes']);
+        $GLOBALS['wp_query']->init();
+
+        return array_values(array_filter($taxonomies, function ($name) use ($html) {
+            return strpos($html, 'name="' . $name . '"') !== false;
+        }));
+    };
+    $test->same($filtersOn(), $taxonomies, 'a normal page shows the category and the brand filter');
+    $test->same($filtersOn('product-categories'), ['product-brands'], 'a category page shows only the brand filter');
+    $test->same($filtersOn('product-brands'), ['product-categories'], 'a brand page shows only the category filter');
+} else {
+    echo "  (archive filter checks skipped: no product has a category and a brand)\n";
+}
+
 $productsIn = function ($termId) {
     return get_posts([
         'post_type'   => 'fluent-products',
