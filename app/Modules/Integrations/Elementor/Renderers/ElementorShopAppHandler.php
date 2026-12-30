@@ -95,7 +95,6 @@ class ElementorShopAppHandler extends ShopAppHandler
 
         $status = ["post_status" => ["column" => "post_status", "operator" => "in", "value" => ["publish"]]];
 
-        $urlTerms = Helper::parseTermIdsForFilter($this->urlFilters);
         $ownerTerms = Helper::parseTermIdsForFilter($defaultFilters);
 
         // URL term ids reach the query as term lists; replacing the taxonomy settings would drop show_empty and the label.
@@ -105,7 +104,9 @@ class ElementorShopAppHandler extends ShopAppHandler
         // with the Divi module) — this is what makes the Product Category
         // template work as an archive template: it scopes the grid to the
         // current category/brand instead of listing the whole store.
-        $this->applyArchiveScope($ownerTerms, $filters);
+        $archiveTaxonomy = $this->applyArchiveScope($ownerTerms, $filters, $customFilters);
+        // The archive hides this filter, so a pick of it in an old link does not count.
+        $urlTerms = Helper::parseTermIdsForFilter(array_diff_key($this->urlFilters, [$archiveTaxonomy => 1]));
 
         // Older cores ignore selected_taxonomy_filters, so they need one merged list.
         if (!method_exists(Taxonomy::class, 'withChildTerms')) {
@@ -131,11 +132,13 @@ class ElementorShopAppHandler extends ShopAppHandler
             'live_filter'              => $this->shortcodeAttributes['live_filter'],
             'enable_filters'           => $enableFilters,
             'custom_filters'           => $customFilters,
+            // Core skips picks of it on later pages too.
+            'archive_taxonomy'         => $archiveTaxonomy,
         ];
     }
 
     /**
-     * When the shop is rendered on a product category/brand archive (e.g. an
+     * When the shop is rendered on a product taxonomy archive (e.g. an
      * Elementor Theme Builder archive template for product-categories), scope
      * the grid to the queried term and hide that taxonomy's own sidebar filter.
      * Ports the Divi ShopApp module's applyArchiveScope so the Category (and
@@ -145,19 +148,21 @@ class ElementorShopAppHandler extends ShopAppHandler
      * main shop are untouched.
      *
      * @param array $ownerTerms  taxonomy slug => [term ids] (by ref)
-     * @param array $filters     sidebar filter config keyed by taxonomy (by ref)
-     * @return void
+     * @param array $filters     filter labels and settings keyed by taxonomy (by ref)
+     * @param array|string $customFilters  the sidebar's filters; core draws its 'taxonomies' list (by ref)
+     * @return string The archive's taxonomy, or '' when this is not a product archive.
      */
-    private function applyArchiveScope(array &$ownerTerms, array &$filters)
+    private function applyArchiveScope(array &$ownerTerms, array &$filters, &$customFilters)
     {
         if (!is_tax(get_object_taxonomies('fluent-products'))) {
-            return;
+            return '';
         }
 
         $queried = get_queried_object();
-        if (!($queried instanceof \WP_Term)
-            || !in_array($queried->taxonomy, ['product-categories', 'product-brands'], true)) {
-            return;
+        // Core's later pages know only getTaxonomies(), so another taxonomy would limit just the first page.
+        $taxonomies = array_merge(['product-categories', 'product-brands'], Taxonomy::getTaxonomies());
+        if (!($queried instanceof \WP_Term) || !in_array($queried->taxonomy, $taxonomies, true)) {
+            return '';
         }
 
         // Like core, the archive's term replaces the widget's own limit in that taxonomy only.
@@ -165,9 +170,14 @@ class ElementorShopAppHandler extends ShopAppHandler
 
         // Hide the archive taxonomy's own filter — the archive already
         // constrains it, and picking a different term would AND with the
-        // archive scope and return nothing. Price / the other taxonomy still
+        // archive scope and return nothing. Price / the other taxonomies still
         // apply within the archive.
         unset($filters[$queried->taxonomy]);
+        if (!empty($customFilters['taxonomies'])) {
+            $customFilters['taxonomies'] = array_values(array_diff($customFilters['taxonomies'], [$queried->taxonomy]));
+        }
+
+        return $queried->taxonomy;
     }
 
     private function buildRendererConfig()
