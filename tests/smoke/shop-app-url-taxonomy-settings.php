@@ -2,7 +2,8 @@
 /**
  * A category in the URL (reload, Back, a shared link) keeps the Products
  * widget's taxonomy filter settings: the custom label stays and show_empty
- * stays off. Reads only, nothing is saved.
+ * stays off. It also only narrows the widget's own category limit, on the first
+ * page and on later pages. Reads only, nothing is saved.
  *
  * Usage:  bash tests/bin/run-all.sh smoke shop-app-url
  */
@@ -13,21 +14,22 @@ FceTest::requireLive('tests/smoke/shop-app-url-taxonomy-settings.php', ['\Elemen
 
 $test = new FceTest('smoke/shop-app-url-taxonomy-settings');
 
-$termIds = get_terms(['taxonomy' => 'product-categories', 'hide_empty' => true, 'fields' => 'ids', 'number' => 1]);
+$termIds = get_terms(['taxonomy' => 'product-categories', 'hide_empty' => true, 'fields' => 'ids']);
 if (is_wp_error($termIds) || !$termIds) {
     echo "  (skipped: this store has no category with products)\n";
     $test->finish();
+    return;
 }
 
 $label = 'Shop by category (url test)';
 
-$render = function (array $urlFilters) use ($label) {
+$render = function (array $urlFilters, array $settings = []) use ($label) {
     \FluentCart\App\App::request()->set('filters', $urlFilters);
     $element = \Elementor\Plugin::$instance->elements_manager->create_element_instance([
         'id'         => 'fceurl',
         'elType'     => 'widget',
         'widgetType' => 'fluent_cart_shop_app',
-        'settings'   => [
+        'settings'   => $settings + [
             'enable_filter'                          => 'yes',
             'enable_taxonomy_product_categories'     => 'yes',
             'taxonomy_label_product_categories'      => $label,
@@ -44,7 +46,83 @@ $clean = $render([]);
 $withUrl = $render(['product-categories' => (string) $termIds[0]]);
 \FluentCart\App\App::request()->set('filters', null);
 
+// AJAX pages read data-default-filters as the store owner's terms.
+$defaultsOf = function ($html) {
+    preg_match('/data-default-filters="([^"]*)"/', $html, $match);
+
+    return (array) json_decode(html_entity_decode($match[1] ?? '', ENT_QUOTES), true);
+};
+$splitTerms = method_exists(\FluentCart\Api\Taxonomy::class, 'withChildTerms');
+$test->same(isset($defaultsOf($withUrl)['product-categories']), !$splitTerms, 'the URL category is a default only on a core without separate visitor terms');
+
 $test->check(strpos($clean, $label) !== false, 'the custom category label shows on a clean load');
 $test->check(strpos($withUrl, $label) !== false, 'the custom category label still shows with a category in the URL');
+
+$productsIn = function ($termId) {
+    return get_posts([
+        'post_type'   => 'fluent-products',
+        'numberposts' => -1,
+        'fields'      => 'ids',
+        'tax_query'   => [['taxonomy' => 'product-categories', 'terms' => $termId]],
+    ]);
+};
+
+// The widget's own category, and a picked one: they share some products, and each also has its own.
+$products = array_map($productsIn, array_combine($termIds, $termIds));
+$pair = null;
+foreach ($products as $ownerTerm => $owned) {
+    foreach ($products as $pickedTerm => $picked) {
+        if (!$pair && array_intersect($picked, $owned) && array_diff($picked, $owned) && array_diff($owned, $picked)) {
+            $pair = [$ownerTerm, $pickedTerm];
+        }
+    }
+}
+
+if (!$pair) {
+    echo "  (limit checks skipped: no two categories share only some of their products)\n";
+    $test->finish();
+    return;
+}
+
+$cards = function ($html) {
+    preg_match_all('/data-product-id="(\d+)"/', $html, $found);
+    $ids = array_values(array_unique(array_map('intval', $found[1])));
+    sort($ids);
+
+    return $ids;
+};
+
+$picks = ['product-categories' => (string) $pair[1]];
+$limited = $render($picks, [
+    'per_page'                                   => 100,
+    'default_filter_enabled'                     => 'yes',
+    'default_filter_allow_out_of_stock'          => 'yes',
+    'default_filter_taxonomy_product_categories' => [(string) $pair[0]],
+]);
+$firstPage = $cards($limited);
+
+$laterPages = function ($html, array $filters) use ($cards, $defaultsOf) {
+    // Core reads the request from the superglobals, which rest_do_request leaves alone.
+    $_GET = $_REQUEST = ['per_page' => 100, 'allow_out_of_stock' => 1, 'default_filters' => $defaultsOf($html), 'filters' => $filters];
+    \FluentCart\App\App::request()->merge($_GET);
+
+    return $cards((string) (rest_do_request(new WP_REST_Request('GET', '/fluent-cart/v2/public/product-views'))->get_data()['products']['views'] ?? ''));
+};
+
+$test->check($firstPage !== [], 'the limited grid shows products');
+$test->same((bool) array_diff($firstPage, $products[$pair[0]]), !$splitTerms, 'a picked category stays inside the widget limit, except on an older core');
+$test->same($laterPages($limited, $picks), $firstPage, 'later pages follow the same rule as the first page');
+
+// On the picked category's own page, that category takes the place of the widget's category limit.
+$GLOBALS['wp_query']->query(['post_type' => 'fluent-products', 'tax_query' => [['taxonomy' => 'product-categories', 'terms' => [$pair[1]]]]]);
+$grid = ['per_page' => 100, 'default_filter_enabled' => 'yes', 'default_filter_allow_out_of_stock' => 'yes'];
+$archive = $cards($render([], $grid));
+$archiveLimited = $cards($render([], $grid + ['default_filter_taxonomy_product_categories' => [(string) $pair[0]]]));
+$ownerPick = ['product-categories' => (string) $pair[0]];
+$archivePicked = $render($ownerPick, $grid);
+$GLOBALS['wp_query']->init();
+$test->check($archive !== [], 'the category page shows products');
+$test->same($archiveLimited, $archive, 'a category page does not add the products of the widget category');
+$test->same($laterPages($archivePicked, $ownerPick), $cards($archivePicked), 'a category picked on a category page gives the same products on later pages');
 
 $test->finish();

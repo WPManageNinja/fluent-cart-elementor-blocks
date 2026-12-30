@@ -96,17 +96,22 @@ class ElementorShopAppHandler extends ShopAppHandler
         $status = ["post_status" => ["column" => "post_status", "operator" => "in", "value" => ["publish"]]];
 
         $urlTerms = Helper::parseTermIdsForFilter($this->urlFilters);
-        $defaultTerms = Helper::parseTermIdsForFilter($defaultFilters);
-        $mergedTerms = Helper::mergeTermIdsForFilter($defaultTerms, $urlTerms);
+        $ownerTerms = Helper::parseTermIdsForFilter($defaultFilters);
 
-        // URL term ids reach the query via taxonomy_filters; replacing the taxonomy settings would drop show_empty and the label.
+        // URL term ids reach the query as term lists; replacing the taxonomy settings would drop show_empty and the label.
         $filters = array_merge($filters, array_diff_key($this->urlFilters, Taxonomy::getTaxonomies()));
 
         // Auto-scope to the queried term on a product taxonomy archive (parity
         // with the Divi module) — this is what makes the Product Category
         // template work as an archive template: it scopes the grid to the
         // current category/brand instead of listing the whole store.
-        $this->applyArchiveScope($mergedTerms, $filters);
+        $this->applyArchiveScope($ownerTerms, $filters);
+
+        // Older cores ignore selected_taxonomy_filters, so they need one merged list.
+        if (!method_exists(Taxonomy::class, 'withChildTerms')) {
+            $ownerTerms = Helper::mergeTermIdsForFilter($ownerTerms, $urlTerms);
+            $urlTerms = [];
+        }
 
         return [
             "select"                   => '*',
@@ -115,7 +120,8 @@ class ElementorShopAppHandler extends ShopAppHandler
             "status"                   => $status,
             "shop_app_default_filters" => $defaultFilters,
             "default_filters"          => $defaultFilters,
-            "taxonomy_filters"         => $mergedTerms,
+            "taxonomy_filters"         => $ownerTerms,
+            "selected_taxonomy_filters" => $urlTerms,
             "paginate"                 => $this->shortcodeAttributes['per_page'],
             "per_page"                 => $this->shortcodeAttributes['per_page'],
             'filters'                  => $filters,
@@ -138,11 +144,11 @@ class ElementorShopAppHandler extends ShopAppHandler
      * Only acts inside a real taxonomy archive (is_tax) — plain pages and the
      * main shop are untouched.
      *
-     * @param array $mergedTerms taxonomy slug => [term ids] (by ref)
+     * @param array $ownerTerms  taxonomy slug => [term ids] (by ref)
      * @param array $filters     sidebar filter config keyed by taxonomy (by ref)
      * @return void
      */
-    private function applyArchiveScope(array &$mergedTerms, array &$filters)
+    private function applyArchiveScope(array &$ownerTerms, array &$filters)
     {
         if (!is_tax(get_object_taxonomies('fluent-products'))) {
             return;
@@ -154,11 +160,8 @@ class ElementorShopAppHandler extends ShopAppHandler
             return;
         }
 
-        // Scope the grid to the archive's term (merge with any existing terms
-        // for that taxonomy so a preset default filter still narrows within it).
-        $existing = (array) Arr::get($mergedTerms, $queried->taxonomy, []);
-        $existing[] = (int) $queried->term_id;
-        $mergedTerms[$queried->taxonomy] = array_values(array_unique(array_map('intval', $existing)));
+        // Like core, the archive's term replaces the widget's own limit in that taxonomy only.
+        $ownerTerms[$queried->taxonomy] = [(int) $queried->term_id];
 
         // Hide the archive taxonomy's own filter — the archive already
         // constrains it, and picking a different term would AND with the
