@@ -163,6 +163,7 @@ $ownerPick = ['product-categories' => (string) $pair[0]];
 $archivePicked = $render($ownerPick, $grid);
 $GLOBALS['wp_query']->init();
 $test->check($archive !== [], 'the category page shows products');
+$test->same($cards($archivePicked), $archive, 'a category in an old link does not count on a category page, which hides that filter');
 $test->same($archiveLimited, $archive, 'a category page does not add the products of the widget category');
 $test->same($laterPages($archivePicked, $ownerPick), $cards($archivePicked), 'a category picked on a category page gives the same products on later pages');
 
