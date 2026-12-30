@@ -207,27 +207,31 @@ class ElementorCheckoutRenderer
      */
     protected function renderFormElements(array $filter = []): void
     {
-        $formElements = $this->settings['form_elements'] ?? [];
         $exclude = $filter['exclude'] ?? null;
         $only    = $filter['only'] ?? null;
 
-        foreach ($formElements as $element) {
-            $type    = $element['element_type'] ?? '';
-            $visible = ($element['element_visibility'] ?? 'yes') === 'yes';
+        $formElements = array_filter($this->settings['form_elements'] ?? [], function ($element) use ($exclude, $only) {
+            $type = $element['element_type'] ?? '';
 
-            if (!$visible) {
-                continue;
+            return ($element['element_visibility'] ?? 'yes') === 'yes'
+                && (!$exclude || $type !== $exclude)
+                && (!$only || $type === $only);
+        });
+
+        // The contact fields and the account checkbox are one section in core, with one pair of hooks around it.
+        $customerKeys = array_keys(array_filter($formElements, function ($element) {
+            return in_array($element['element_type'] ?? '', ['name_fields', 'create_account'], true)
+                || ($element['section'] ?? '') === 'basic_info';
+        }));
+
+        foreach ($formElements as $key => $element) {
+            if ($customerKeys && $key === reset($customerKeys)) {
+                do_action('fluent_cart/before_customer_details', ['cart' => $this->cart]);
             }
-
-            if ($exclude && $type === $exclude) {
-                continue;
-            }
-
-            if ($only && $type !== $only) {
-                continue;
-            }
-
             $this->renderFormElement($element);
+            if ($customerKeys && $key === end($customerKeys)) {
+                do_action('fluent_cart/after_customer_details', ['cart' => $this->cart]);
+            }
         }
     }
 
@@ -355,6 +359,7 @@ class ElementorCheckoutRenderer
 
         ?>
         <div class="fct_summary active" data-fluent-cart-checkout-page-checkout-form-order-summary aria-labelledby="order-summary-heading">
+            <?php do_action('fluent_cart/before_order_summary', ['cart' => $this->cart]); ?>
             <div class="fct_summary_box" data-fluent-cart-checkout-page-cart-items-wrapper>
                 <div class="fct_checkout_form_section">
                     <?php $this->renderSummaryHeader($summaryHeading, $summaryElements); ?>
@@ -365,6 +370,7 @@ class ElementorCheckoutRenderer
                     </div>
                 </div>
             </div>
+            <?php do_action('fluent_cart/after_order_summary', ['cart' => $this->cart]); ?>
         </div>
         <?php
 
