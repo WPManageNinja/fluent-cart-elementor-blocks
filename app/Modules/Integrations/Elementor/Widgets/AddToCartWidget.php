@@ -275,11 +275,11 @@ class AddToCartWidget extends Widget_Base
         $section = $this->enclosingBuySectionProduct();
         if ($section) {
             AssetLoader::loadAddToCartCss();
-            echo '<div class="fluent-cart-elementor-add-to-cart" data-product-id="' . esc_attr($section->ID) . '">';
+            ob_start();
             (new ProductRenderer($section))->renderAddToCartButton([
                 'add_to_cart_text' => $settings['text'] !== '' ? $settings['text'] : __('Add To Cart', 'fluent-cart-elementor-blocks'),
             ]);
-            echo '</div>';
+            $this->printButton((string) ob_get_clean(), ' data-product-id="' . esc_attr($section->ID) . '"');
             return;
         }
 
@@ -315,14 +315,21 @@ class AddToCartWidget extends Widget_Base
         // The ProductRenderer renders the button. 
         // We wrap it to ensure our selectors match if needed, but the selectors target .wp-block-button__link directly
         // which is what ProductRenderer outputs.
+        ob_start();
+        (new ProductRenderer($product, ['default_variation_id' => $variantId]))->renderAddToCartButtonBlock($attributes);
+        $this->printButton((string) ob_get_clean());
+    }
 
-        ?>
-        <div class="fluent-cart-elementor-add-to-cart">
-            <?php
-            (new ProductRenderer($product, ['default_variation_id' => $variantId]))->renderAddToCartButtonBlock($attributes);
-            ?>
-        </div>
-        <?php
+    // Core prints no Add To Cart for some products, such as a licensed simple one. Printing nothing lets
+    // Elementor drop the whole widget box on the live page; the editor says why.
+    private function printButton(string $button, string $wrapperAttributes = '')
+    {
+        if (trim($button) === '') {
+            $this->renderPlaceholder(__('FluentCart shows no Add To Cart for this product, so the widget prints nothing.', 'fluent-cart-elementor-blocks'));
+            return;
+        }
+
+        echo '<div class="fluent-cart-elementor-add-to-cart"' . $wrapperAttributes . '>' . $button . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core's markup; attributes escaped by the caller
     }
 
     /**
